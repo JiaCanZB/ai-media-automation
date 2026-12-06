@@ -49,6 +49,7 @@
 | [07-roadmap.md](./07-roadmap.md) | 四阶段落地路线、30/60/90 天里程碑、团队配置 | 负责人 |
 | [08-templates.md](./08-templates.md) | 选题卡、Brief、脚本、提示词、质检清单、复盘模板 | 执行时直接抄 |
 | [09-tooling.md](./09-tooling.md) | 能力地图、模型分层、成本控制、账号安全 | 技术负责人 |
+| [10-execution-plan.md](./10-execution-plan.md) | 落地执行计划：技术栈、目录结构、5 张表、四阶段任务、10 步起步 | 立即执行 |
 
 ---
 
