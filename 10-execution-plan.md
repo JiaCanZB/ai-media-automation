@@ -1,0 +1,618 @@
+# 10 落地执行计划（1 人 / 四平台 / 全自建）
+
+> 适用前提：**一个人**、主攻**抖音 + 小红书 + 视频号 + 快手**、技术路线**全自建代码**。
+> 其他配置见 [07-roadmap.md](./07-roadmap.md) 的通用路线。
+> 平台规则、API 开放范围、价格与配额变化频繁，文中所有平台相关参数**必须以官方最新文档核验后再写进代码**。
+
+---
+
+## 0. 三条铁律（一人自建最容易翻车的地方）
+
+1. **先单平台跑通，再复制到其他平台。** 四平台同时开工 = 四份半成品。
+   建议顺序：抖音（数据工具最成熟）→ 视频号（同素材复用）→ 小红书（图文改写）→ 快手（最后接入）。
+2. **先手工跑通流程，再写代码。** 没跑过的流程写出来的代码，一定是在自动化混乱。
+3. **自动化只做「重复且可验收」的环节。** 一人团队的瓶颈是判断力，不是手速。
+   优先自动化：选题卡生成、脚本初稿、机器质检、指标汇总。
+   暂不自动化：发布（合规风险 + API 资质门槛）、危机互动、高风险内容终审。
+
+### 自动化目标
+
+| 阶段 | 目标级别 | 说明 |
+|---|---|---|
+| 0–1 | L1 → L2 | AI 出草稿，人审后发布 |
+| 2 | L2 稳定 | 机器质检 + 人工抽检 |
+| 3 | L3（仅低风险） | 抖音单平台低风险内容可自动排队，发布仍建议人工确认 |
+| 4 | 数据驱动 | 权重、提示词、结构库自动迭代 |
+
+**90 天内不追求自动发布。** 收益小，风险大。
+
+---
+
+## 1. 技术栈选型
+
+原则：**能用一个库解决就不引入一个服务；能跑在本地就不上云。**
+
+| 环节 | 选型 | 备选 | 选它的理由 |
+|---|---|---|---|
+| 语言 | Python 3.11+ | TypeScript | LLM/媒体处理生态最好 |
+| 依赖管理 | uv 或 venv + requirements.txt | poetry | 轻量 |
+| 配置 | pydantic-settings + `.env` | — | 强类型校验，配置错误早暴露 |
+| 数据库 | SQLite 起步 → PostgreSQL | — | 一人阶段 SQLite 足够；多并发再迁 |
+| ORM | SQLAlchemy 2.x | SQLModel | 迁移方便、生态成熟 |
+| 调度 | APScheduler（进程内） | Prefect / Dagster | 不引入独立服务；需要重试/可视化时再上 Prefect |
+| 任务队列 | 先用数据库表 + 状态机 | Celery + Redis | 避免早期过度工程 |
+| HTTP | httpx | requests | 支持异步与超时控制 |
+| LLM 接入 | 统一封装 `llm_client`（OpenAI 兼容接口） | 各家 SDK | 换模型不改业务代码 |
+| 强模型 | DeepSeek-V3 / Qwen-Max / 豆包 Pro（任选其一主用） | GPT-4o / Claude | 国内网络稳定、成本可控 |
+| 中小模型 | Qwen-Turbo / DeepSeek-VN 等 | — | 分类、抽取、打标签 |
+| 检索/查证 | 搜索 API + 网页抓取（仅低频） | — | 事实核查必须能给出可访问来源 |
+| 图像生成 | 即梦 / 可灵 / 通义万相（固定一个主用） | Seedream | 已被验证可用；关键是固定参考与参数 |
+| 视频生成 | 可灵 / 即梦 / Seedance | — | 只用在可复用镜头，控制成本 |
+| TTS | 火山引擎 TTS / CosyVoice | ElevenLabs | 音色稳定、可商用 |
+| ASR/字幕 | FunASR（Paraformer）或 Whisper | — | 本地可跑，字幕与对齐 |
+| 剪辑合成 | **FFmpeg**（核心）+ 模板脚本 | 剪映（人工兜底） | 可编程、可批量、规格可控 |
+| 素材存储 | 本地目录 → 阿里云 OSS / 腾讯云 COS | Cloudflare R2 | 起步本地，量上来再上云 |
+| 数据获取 | 平台后台导出 + 第三方数据工具（如蝉妈妈、灰豚） | 官方开放平台 API | **不写爬虫**，账号风险远大于收益 |
+| 发布 | 人工发布（起步）→ 抖音开放平台内容发布 API（后续） | — | 需资质审核；其他平台 API 覆盖有限 |
+| 告警 | 飞书 / 企业微信机器人 Webhook | 邮件 | 手机能收到 |
+| 评测 | pytest + JSONL 评测集 + 自写打分脚本 | promptfoo | 轻量、可进 CI |
+| 代码托管 | GitHub（已有仓库） | — | 与知识库同仓或独立仓 |
+| 密钥管理 | `.env`（不入库）+ 系统钥匙串 | 1Password | 绝不硬编码 |
+
+### 明确不引入的东西（早期）
+
+- 不上 Airflow / Temporal / Kubernetes
+- 不上微服务、不拆多进程服务
+- 不自建爬虫体系
+- 不自建模型训练/微调（数据量不够，收益低）
+- 不做前端后台（用 CLI + Markdown + 表格视图即可）
+
+---
+
+## 2. 系统架构
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  CLI / 定时入口                                              │
+│  python -m app.cli collect | score | brief | write | qc ...  │
+└───────────────┬─────────────────────────────────────────────┘
+                ▼
+┌─────────────────────────────────────────────────────────────┐
+│  任务层：tasks 表 + 状态机 + 重试 + 幂等键                   │
+│  APScheduler 定时触发 / 手动触发                             │
+└───────────────┬─────────────────────────────────────────────┘
+                ▼
+┌─────────────────────────────────────────────────────────────┐
+│  Agent 层（每个都是纯函数：输入 → 结构化输出）               │
+│  collector → scorer → researcher → writer → visual → qc      │
+│  → packager（生成发布包）→ analyst（指标汇总/复盘）          │
+└───────────────┬─────────────────────────────────────────────┘
+                ▼
+┌─────────────────────────────────────────────────────────────┐
+│  资源层：prompts/（版本化） rules/（权重、禁区、平台规格）    │
+│  eval/（评测集） assets/（素材） data/（DB）                 │
+└───────────────┬─────────────────────────────────────────────┘
+                ▼
+┌─────────────────────────────────────────────────────────────┐
+│  出口：发布包（文案+素材+元数据）→ 人工发布 → 指标回填       │
+│  告警：飞书/企微 Webhook                                     │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 目录结构
+
+```
+ai-media-ops/
+├── app/
+│   ├── core/            # config.py db.py logging.py models.py ids.py
+│   ├── llm/             # client.py（统一封装） schemas.py
+│   ├── agents/          # collector.py scorer.py researcher.py writer.py
+│   │                    # visual.py audio.py qc.py packager.py analyst.py
+│   ├── pipeline/        # tasks.py state.py scheduler.py retry.py
+│   ├── media/           # ffmpeg.py subtitle.py cover.py
+│   ├── rules/           # scoring_weights.yaml bans.yaml platforms/*.yaml
+│   └── cli.py
+├── prompts/             # writer_v1.md qc_v1.md scorer_v1.md ...
+├── eval/                # writer_cases.jsonl qc_cases.jsonl run_eval.py
+├── data/                # app.db  assets/  exports/
+├── docs/                # 定位、风格指南、平台规则表
+├── scripts/             # 一次性脚本、迁移脚本
+├── tests/
+├── .env.example
+├── .gitignore
+├── pyproject.toml
+└── README.md
+```
+
+**知识库与代码分仓**：本仓库（`ai-media-automation`）放框架与文档；代码放新仓 `ai-media-ops`，在代码仓 README 里反向链接本仓库。
+
+---
+
+## 3. 数据模型（5 张核心表）
+
+先建这 5 张，其他表等需要时再加。
+
+### topics（选题）
+
+| 字段 | 说明 |
+|---|---|
+| id | `T-20261206-001` |
+| title | 标题候选 |
+| claim | 一句话主张 |
+| pillar | 内容支柱 |
+| source_url / source_note | 信号来源 |
+| score_rel / score_heat / score_diff / score_exec / score_time | 五维 0–5 |
+| score_total | 加权总分 |
+| risk_level | low / mid / high |
+| status | draft / scored / approved / scheduled / dropped |
+| decided_by / decided_at | 终判记录 |
+
+### contents（内容）
+
+| 字段 | 说明 |
+|---|---|
+| id | `C-20261206-001` |
+| topic_id | 关联选题 |
+| platform | douyin / xhs / channels / kuaishou |
+| format | video / image_text / long_video |
+| brief_json | Brief 结构化内容 |
+| script_md | 脚本稿 |
+| prompt_version | 生成所用提示词版本 |
+| asset_paths | 素材路径列表 |
+| qc_report_json | 质检结果 |
+| qc_by / qc_at | 谁放行 |
+| publish_url / published_at | 发布信息 |
+| status | draft / in_review / approved / published / archived |
+
+### tasks（任务）
+
+| 字段 | 说明 |
+|---|---|
+| id / idempotency_key | 幂等键 = hash(topic_id + platform + step + plan_time) |
+| step | collect / score / brief / write / visual / qc / package / analyze |
+| state | queued / running / awaiting_review / approved / rejected / failed / dead_letter |
+| attempt / max_attempt | 重试计数 |
+| error | 错误信息 |
+| cost_tokens / cost_cny | 成本记录 |
+| created_at / updated_at | 时间戳 |
+
+### metrics（指标）
+
+| 字段 | 说明 |
+|---|---|
+| content_id | 关联内容 |
+| window | `24h` / `72h` / `7d` |
+| impressions / clicks / ctr | 曝光与点击 |
+| watch_3s / finish_rate | 消费 |
+| likes / comments / saves / shares | 互动 |
+| followers_gained | 增长 |
+| leads / gmv | 变现 |
+| source | 后台导出 / 第三方工具 / 手工录入 |
+| captured_at | 采集时间 |
+
+### rules（规则与知识，带版本）
+
+| 字段 | 说明 |
+|---|---|
+| key | `bans.sensitive_words` / `platform.douyin.spec` / `scoring.weights` |
+| version | 版本号 |
+| value_json | 内容 |
+| updated_by / updated_at / reason | 变更留痕 |
+
+**关键点**：权重、禁区、平台规格都进 `rules` 表或 `rules/` 目录，**不写死在代码里**。
+
+---
+
+## 4. 分阶段执行
+
+### 阶段 0：跑通流程（不写业务代码）
+
+目标：把流程走一遍，产出可复用的模板与真实数据。
+
+| 任务 | 动作 | 交付物 | 验收 |
+|---|---|---|---|
+| 0.1 | 写定位：给谁看、解决什么、凭什么信你 | `docs/positioning.md`（1 页） | 能一句话说清 |
+| 0.2 | 定 3 条内容支柱 + 1 个固定栏目 | `docs/pillars.md` | 每条支柱有 3 个示例选题 |
+| 0.3 | 列 5–10 个信息源 | `docs/sources.md` | 每源写清更新频率与抓取方式 |
+| 0.4 | 建 5 张表（SQLite） | `data/app.db` + 建表脚本 | 能手工插入一条选题并查出 |
+| 0.5 | 手工做 10 条内容（抖音） | 10 条完整记录 | 每条都有 Brief、脚本、质检、发布链接 |
+| 0.6 | 记录每环节耗时与返工原因 | `docs/baseline.md` | 有基线数字 |
+
+**不做**：不写 Agent、不接 LLM、不做调度。
+
+### 阶段 1：自动化三个环节（达到 L2）
+
+优先自动化「最耗时 + 最重复」的三个：**选题卡、脚本初稿、机器质检**。
+
+| 任务 | 动作 | 交付物 | 验收 |
+|---|---|---|---|
+| 1.1 | 统一 LLM 客户端 | `app/llm/client.py` | 支持超时、重试、JSON 解析失败重试、成本记录 |
+| 1.2 | 提示词目录与版本规范 | `prompts/*.md` + 版本号 | 每个提示词可追溯 |
+| 1.3 | 采集 Agent（先做「手工导入 + 定时提醒」版） | `agents/collector.py` | 能把信号写成标准信号条目 |
+| 1.4 | 选题打分 Agent | `agents/scorer.py` + `rules/scoring_weights.yaml` | 打出五维分 + 总分 + 风险等级 |
+| 1.5 | 脚本 Agent | `agents/writer.py` + `prompts/writer_v1.md` | 输出符合平台规格的脚本稿 |
+| 1.6 | 质检 Agent（规则 + 模型双层） | `agents/qc.py` + `rules/bans.yaml` | 输出逐项质检报告 |
+| 1.7 | 评测集与跑分脚本 | `eval/*.jsonl` + `run_eval.py` | 改提示词后能跑回归 |
+| 1.8 | CLI 串联 | `app/cli.py` | 一条命令从选题卡到脚本稿 |
+
+**验收标准**：单条内容人工投入明显下降；脚本初稿审核通过率 ≥ 70%；无高风险内容漏放。
+
+### 阶段 2：任务状态机、闸门与数据回写
+
+| 任务 | 动作 | 交付物 | 验收 |
+|---|---|---|---|
+| 2.1 | 任务表 + 状态机 + 重试 + 幂等键 | `pipeline/state.py` | 重复执行不产生重复内容 |
+| 2.2 | 定时调度（APScheduler） | `pipeline/scheduler.py` | 采集/汇总任务按时跑 |
+| 2.3 | 风险闸门与人工审核队列 | `pipeline/gates.py` | 高风险强制人工，低风险可排队 |
+| 2.4 | 一键暂停（kill switch） | `scripts/pause.py` | 30 秒内停掉全部自动任务 |
+| 2.5 | 告警 Webhook | `core/notify.py` | 失败/异常能推到手机 |
+| 2.6 | 指标录入与汇总 | `agents/analyst.py` + 导入脚本 | 后台导出 CSV 能入库 |
+| 2.7 | 周复盘报告生成 | `agents/analyst.py` | 自动出 Top/Bottom + 返工原因 |
+| 2.8 | 回写机制 | `rules/` 版本更新流程 | 复盘结论能落到权重/提示词 |
+
+**验收标准**：任务失败可见；一键暂停有效；每周复盘报告能自动生成。
+
+### 阶段 3：多平台适配
+
+顺序：抖音 → 视频号 → 小红书 → 快手。每接一个平台，只做三件事：**规格适配、文案改写、发布包差异**。
+
+| 任务 | 动作 | 交付物 |
+|---|---|---|
+| 3.1 | 平台规格表（比例/时长/字数/封面/话题） | `rules/platforms/*.yaml` |
+| 3.2 | 平台改写 Agent（开头、结尾、语态、标签） | `agents/repack.py` |
+| 3.3 | 素材规格转换（FFmpeg 批量） | `media/ffmpeg.py` |
+| 3.4 | 错峰排期规则 | `pipeline/schedule.py` |
+| 3.5 | 跨平台归因口径 | `docs/attribution.md` |
+
+**验收标准**：单条内容的人工投入不随平台数线性增长。
+
+### 阶段 4：数据驱动优化（持续）
+
+- 选题权重按表现校准（人工确认后生效）
+- 从高分内容提炼结构，写入结构库
+- 标题 / 封面 / 开头常态化 A/B
+- 成本优化：模型分层、缓存、批处理
+- 评估是否具备 L3 条件（**默认不轻易开启自动发布**）
+
+---
+
+## 5. 第一步操作（今天就能做）
+
+按顺序执行，做完这 10 步就具备阶段 0 的骨架。
+
+### 步骤 1：建代码仓与目录
+
+```bash
+mkdir -p ~/code/ai-media-ops && cd ~/code/ai-media-ops
+git init
+mkdir -p app/{core,llm,agents,pipeline,media,rules} prompts eval data/{assets,exports} docs scripts tests
+```
+
+### 步骤 2：Python 环境与依赖
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install --upgrade pip
+pip install pydantic pydantic-settings sqlalchemy apscheduler httpx python-dotenv pyyaml jinja2 pytest
+pip freeze > requirements.txt
+```
+
+### 步骤 3：`.env` 与 `.gitignore`
+
+```bash
+cat > .env.example <<'EOF'
+# LLM
+LLM_BASE_URL=
+LLM_API_KEY=
+LLM_MODEL_STRONG=
+LLM_MODEL_SMALL=
+
+# 媒体生成
+IMAGE_API_KEY=
+VIDEO_API_KEY=
+TTS_API_KEY=
+
+# 存储
+ASSET_DIR=./data/assets
+
+# 告警
+NOTIFY_WEBHOOK=
+
+# 预算护栏
+DAILY_BUDGET_CNY=20
+EOF
+cp .env.example .env   # 填入真实密钥，.env 不入库
+printf '.env\n.venv/\ndata/app.db\ndata/assets/\n__pycache__/\n*.pyc\n' > .gitignore
+```
+
+### 步骤 4：初始化数据库（5 张表）
+
+```bash
+cat > scripts/init_db.py <<'EOF'
+import sqlite3, pathlib
+db = pathlib.Path("data/app.db")
+db.parent.mkdir(parents=True, exist_ok=True)
+con = sqlite3.connect(db)
+con.executescript("""
+CREATE TABLE IF NOT EXISTS topics (
+  id TEXT PRIMARY KEY, title TEXT, claim TEXT, pillar TEXT,
+  source_url TEXT, source_note TEXT,
+  score_rel REAL, score_heat REAL, score_diff REAL, score_exec REAL, score_time REAL,
+  score_total REAL, risk_level TEXT DEFAULT 'low',
+  status TEXT DEFAULT 'draft', decided_by TEXT, decided_at TEXT
+);
+CREATE TABLE IF NOT EXISTS contents (
+  id TEXT PRIMARY KEY, topic_id TEXT, platform TEXT, format TEXT,
+  brief_json TEXT, script_md TEXT, prompt_version TEXT, asset_paths TEXT,
+  qc_report_json TEXT, qc_by TEXT, qc_at TEXT,
+  publish_url TEXT, published_at TEXT, status TEXT DEFAULT 'draft'
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, content_id TEXT, step TEXT,
+  state TEXT DEFAULT 'queued', attempt INTEGER DEFAULT 0, max_attempt INTEGER DEFAULT 3,
+  error TEXT, cost_tokens INTEGER, cost_cny REAL, created_at TEXT, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS metrics (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, content_id TEXT, window TEXT,
+  impressions INTEGER, clicks INTEGER, ctr REAL,
+  watch_3s REAL, finish_rate REAL,
+  likes INTEGER, comments INTEGER, saves INTEGER, shares INTEGER,
+  followers_gained INTEGER, leads INTEGER, gmv REAL,
+  source TEXT, captured_at TEXT
+);
+CREATE TABLE IF NOT EXISTS rules (
+  key TEXT, version INTEGER, value_json TEXT,
+  updated_by TEXT, updated_at TEXT, reason TEXT,
+  PRIMARY KEY (key, version)
+);
+""")
+con.commit()
+print("db ready:", db)
+EOF
+python scripts/init_db.py
+```
+
+### 步骤 5：写定位与支柱（今天最重要的判断动作）
+
+创建 `docs/positioning.md`，只回答四个问题：
+
+1. 我给谁看？（具体到一类人和他们此刻的处境）
+2. 我解决什么问题？（一句话）
+3. 凭什么信我？（经历、数据、案例、方法）
+4. 关注我之后能得到什么？（关注理由）
+
+再创建 `docs/pillars.md`：3 条内容支柱，每条写 3 个示例选题。**没有支柱，选题打分就没有相关性维度。**
+
+### 步骤 6：建规则文件
+
+```bash
+cat > app/rules/scoring_weights.yaml <<'EOF'
+version: 1
+weights:
+  relevance: 0.30
+  heat: 0.25
+  differentiation: 0.20
+  executability: 0.15
+  timeliness: 0.10
+thresholds:
+  schedule: 4.0   # 加权后 0-5 分制
+  hold: 3.2
+EOF
+
+cat > app/rules/bans.yaml <<'EOF'
+version: 1
+hard_block:            # 命中即拦截
+  - 绝对化用语（最、第一、国家级、永久 等，需按最新法规维护）
+  - 收益承诺 / 效果承诺
+  - 未经核实的数字与机构名
+require_human_review:  # 命中则强制人工终审
+  - 医疗 / 金融 / 法律 / 教育
+  - 时政 / 灾害 / 事故
+  - 竞品指名
+  - 未成年人相关
+EOF
+```
+
+### 步骤 7：写第一个 LLM 调用（验证链路）
+
+```bash
+cat > scripts/llm_smoke.py <<'EOF'
+import os, httpx
+r = httpx.post(
+    os.environ["LLM_BASE_URL"].rstrip("/") + "/chat/completions",
+    headers={"Authorization": f"Bearer {os.environ['LLM_API_KEY']}"},
+    json={
+        "model": os.environ["LLM_MODEL_STRONG"],
+        "messages": [{"role": "user", "content": "用一句话说明什么是内容支柱。"}],
+        "temperature": 0.3,
+    },
+    timeout=60,
+)
+print(r.status_code, r.json()["choices"][0]["message"]["content"])
+EOF
+set -a && source .env && set +a && python scripts/llm_smoke.py
+```
+
+跑通即说明：网络、密钥、模型名都正确。
+
+### 步骤 8：写第一版脚本提示词
+
+`prompts/writer_v1.md`，按 [08-templates.md](./08-templates.md) 的骨架写，必须包含：
+
+- 角色与单一职责
+- 输入字段说明
+- 硬约束（字数/时长/结构/禁用表达）
+- 输出格式（建议直接输出 Markdown 脚本 + 末尾 JSON 元数据）
+- 自检项（3–5 条可判定）
+- 1–2 个高质量示例
+
+### 步骤 9：手工跑通第一条全流程
+
+不写自动化，用 CLI/手工把一条内容走完：
+
+1. 插入一条选题（SQLite）
+2. 写 Brief（照模板）
+3. 用提示词生成脚本初稿 → 人工修改 → 记录改动幅度
+4. 素材生产（先用现成工具，不写代码）
+5. 质检（照清单逐项打勾）
+6. 人工发布到抖音
+7. 24h 后录入指标
+
+**记录每一步耗时**，这就是阶段 1 的优化基线。
+
+### 步骤 10：提交并建立节奏
+
+```bash
+git add -A && git commit -m "chore: 初始化 ai-media-ops 骨架"
+git remote add origin <你的代码仓地址> && git push -u origin main
+```
+
+同时定两个固定节奏：
+
+- **每天**：10 分钟看异常（发布、限流、负面评论）
+- **每周**：60 分钟复盘（对照 [08-templates.md](./08-templates.md) 的周报模板）
+
+---
+
+## 6. 提示词与评测
+
+### 提示词规范
+
+- 一个 Agent 一个文件，文件名带版本：`writer_v1.md`、`writer_v2.md`
+- 每次改动在文件头写：改了什么、为什么、对应哪次复盘
+- 输出必须可解析（JSON 或固定 Markdown 结构）
+- 约束写可判定的词，不写「有吸引力」
+
+### 评测集
+
+`eval/writer_cases.jsonl`，每行一个用例：
+
+```json
+{"id": "w001", "input": {"pillar": "...", "claim": "...", "platform": "douyin", "seconds": 45}, "expect": {"has_hook": true, "has_cta": true, "length_ok": true, "no_banned_words": true}}
+```
+
+`eval/run_eval.py` 做三件事：
+
+1. 逐条跑提示词
+2. 用规则 + 小模型判定 `expect`
+3. 输出通过率与失败用例
+
+**没有评测集，提示词优化就是玄学。** 每个 Agent 先攒 10–20 条用例。
+
+---
+
+## 7. 四平台适配要点（默认值，需核验）
+
+| 维度 | 抖音 | 小红书 | 视频号 | 快手 |
+|---|---|---|---|---|
+| 主力形式 | 竖屏短视频 | 图文 + 竖屏视频 | 竖屏短视频 | 竖屏短视频 |
+| 比例（待核验） | 9:16 | 3:4 图 / 9:16 视频 | 9:16 或 6:7 | 9:16 |
+| 标题风格 | 强钩子、口语 | 关键词 + 情绪词 | 克制、可信 | 口语、直接 |
+| 封面 | 文字大、对比强 | 首图即标题 | 干净 | 文字大 |
+| 话题标签 | 少量精准 | 关键词为主 | 少量 | 少量 |
+| 导流限制 | 严 | 严 | 中（微信生态） | 严 |
+| AI 内容标识 | 按平台要求 | 按平台要求 | 按平台要求 | 按平台要求 |
+| 数据获取 | 后台导出 + 第三方工具 | 后台导出 | 后台导出 | 后台导出 |
+
+**落地动作**：为每个平台建 `rules/platforms/<platform>.yaml`，把上表变成配置；每次平台规则变更更新版本号并记录日期。
+
+**跨平台复用原则**：一稿多平台必须改写开头与结尾，不做原样搬运。
+
+---
+
+## 8. 账号与合规安全（自建特别注意事项）
+
+1. **不要用主账号做自动化发布。** 起步一律人工发布；未来接 API 时用官方接口 + 最小权限。
+2. **不写爬虫。** 用后台导出与第三方数据工具，省下的时间远多于风险。
+3. **密钥不入库**：`.env` + `.gitignore`，定期轮换。
+4. **日志留痕**：每条内容记录提示词版本、质检人、发布时间，出事可追溯。
+5. **一键暂停**：`scripts/pause.py` 停调度 + 标记任务暂停，30 秒内生效。
+6. **预算护栏**：日预算超限自动停止非必要任务（LLM 调用前检查累计成本）。
+7. **高风险内容永不自动发布**：写进代码常量，不靠人记。
+
+---
+
+## 9. 成本控制
+
+```
+单条成本 = LLM 调用 + 图像/视频/TTS + 存储 + 数据工具 + 人工时间折算
+```
+
+控制手段：
+
+- **模型分层**：分类/抽取用小模型，脚本与复盘用强模型
+- **缓存**：相同输入不重复调用；脚本结构、封面模板、音色复用
+- **批处理**：一次生成多条候选，人挑最优
+- **日预算护栏**：超限降级或暂停
+- **成本归因**：把 token 与费用记到 `tasks` 表，才知道该优化哪一步
+
+**先记录 4 周再优化。** 一人团队的真实成本大头通常是时间，不是模型费用。
+
+---
+
+## 10. 一人自建常见坑
+
+| 坑 | 表现 | 对策 |
+|---|---|---|
+| 过度工程 | 还没发内容就先搭框架 | 阶段 0 不写业务代码 |
+| 维护失控 | 平台一改规则就崩 | 规则配置化 + 版本留痕 |
+| 账号风险 | 自动化行为触发限流 | 不自动发布、不爬取、不批量 |
+| 内容同质化 | AI 味重、结构雷同 | 风格指南 + 结构库 + 人工改写 |
+| 无数据闭环 | 产量上去了，效果没提升 | 指标必录 + 每周复盘回写 |
+| API 资质卡住 | 想自动发布但拿不到权限 | 人工发布不影响前 90 天目标 |
+| 提示词漂移 | 改了说不清为什么 | 版本化 + 评测集回归 |
+
+---
+
+## 11. 阶段验收清单
+
+### 阶段 0
+- [ ] 定位与 3 条内容支柱已成文
+- [ ] 5 张表建好，能手工插入与查询
+- [ ] 10 条内容全流程留痕
+- [ ] 有每环节耗时基线
+
+### 阶段 1
+- [ ] LLM 客户端可用（超时/重试/成本记录）
+- [ ] 选题打分、脚本、质检三个 Agent 可用
+- [ ] 每个 Agent 有评测集且能跑回归
+- [ ] 脚本初稿审核通过率 ≥ 70%
+
+### 阶段 2
+- [ ] 任务状态机、幂等键、重试生效
+- [ ] 一键暂停实测有效
+- [ ] 告警能推到手机
+- [ ] 周复盘报告可自动生成并回写规则
+
+### 阶段 3
+- [ ] 四个平台规格配置化
+- [ ] 单条内容人工投入不随平台数线性增长
+- [ ] 跨平台归因口径清晰
+
+---
+
+## 12. 附录：命令速查
+
+```bash
+# 环境
+source .venv/bin/activate && set -a && source .env && set +a
+
+# 初始化
+python scripts/init_db.py
+
+# 阶段 1 之后逐步具备
+python -m app.cli collect            # 采集信号
+python -m app.cli score --topic T-20261206-001
+python -m app.cli write --topic T-20261206-001 --platform douyin
+python -m app.cli qc --content C-20261206-001
+python -m app.cli package --content C-20261206-001   # 生成发布包
+python -m app.cli metrics --import data/exports/douyin_20261206.csv
+python -m app.cli report --week 2026-W49
+
+# 运维
+python scripts/pause.py              # 一键暂停
+python scripts/resume.py             # 恢复
+python eval/run_eval.py --agent writer
+```
+
+**下一步**：从「步骤 1」开始执行，今天做到「步骤 5」（定位与支柱）。定位没写清，后面所有自动化都会放大偏差。
