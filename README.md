@@ -1,6 +1,6 @@
-# AI 全自动化自媒体运营框架（v0.0.2）
+# AI 全自动化自媒体运营框架（v0.0.3）
 
-> 当前版本：`v0.0.2` ｜ 变更记录见 [CHANGELOG.md](./CHANGELOG.md)
+> 当前版本：`v0.0.3` ｜ 变更记录见 [CHANGELOG.md](./CHANGELOG.md) ｜ 可运行中枢代码仓：<https://github.com/JiaCanZB/ai-media-ops>
 
 一套可落地的知识库：把自媒体运营拆成**可编排、可度量、可回滚**的流水线，让 AI Agent 承担重复劳动，人只做三件事——**定方向、做判断、担责任**。
 
@@ -44,13 +44,13 @@
 |---|---|---|
 | [01-framework-overview.md](./01-framework-overview.md) | 六层架构、自动化分级 L0–L4、八条设计原则 | 所有人，第一篇 |
 | [02-content-pipeline.md](./02-content-pipeline.md) | 十环节流水线 SOP：输入、产物、验收、失败处理 | 内容负责人 |
-| [03-agents-and-orchestration.md](./03-agents-and-orchestration.md) | Agent 角色、任务状态机、提示词规范、记忆体系 | 技术负责人 |
+| [03-agents-and-orchestration.md](./03-agents-and-orchestration.md) | Super-Agent Router-Worker 架构、三套平级中枢工具（GrokBot/Muse/DeepSeek）、状态机与前缀缓存 | 技术负责人 |
 | [04-data-and-feedback-loop.md](./04-data-and-feedback-loop.md) | 指标金字塔、归因、复盘节奏、反馈回写清单 | 运营/数据 |
 | [05-operations-and-engagement.md](./05-operations-and-engagement.md) | 评论私信自动化边界、粉丝分层、危机预案 | 运营 |
 | [06-compliance-and-guardrails.md](./06-compliance-and-guardrails.md) | 平台规则、内容合规、风险分级、人工闸门、熔断 | 所有人，必读 |
 | [07-roadmap.md](./07-roadmap.md) | 四阶段落地路线、30/60/90 天里程碑、团队配置 | 负责人 |
 | [08-templates.md](./08-templates.md) | 15 套实战模板：定位、矩阵、对标、选题、Brief、脚本、视觉、二创、投流、复盘、危机 | 执行时直接抄 |
-| [09-tooling.md](./09-tooling.md) | 能力地图、模型分层、视觉一致性选型、成本控制、账号安全 | 技术负责人 |
+| [09-tooling.md](./09-tooling.md) | 能力地图、GrokBot/Muse/DeepSeek 平级工具矩阵、前缀缓存与账号安全 | 技术负责人 |
 | [10-execution-plan.md](./10-execution-plan.md) | 落地执行计划：技术栈、目录结构、8 张表、四阶段任务、10 步起步 | 立即执行 |
 | [11-strategy-and-matrix.md](./11-strategy-and-matrix.md) | 战略定位、人设边界、账号矩阵流量池隔离、对标拆解、二创防判重 | 负责人 / 运营 |
 | [12-monetization-and-traffic.md](./12-monetization-and-traffic.md) | 投流测试闸门、短直联动、私域四步转化与防退货预期管理 | 运营 / 商业化 |

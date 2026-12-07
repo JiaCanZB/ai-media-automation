@@ -2,6 +2,15 @@
 
 All notable changes to `ai-media-automation` will be documented in this file.
 
+## [0.0.3] - 2026-12-07
+
+### Added & Changed
+- **融入 DeepSeek Super-Agent 设计架构（`03`、`10`、`README.md`）**：
+  - 引入 **Router-Worker 两层编排**、**快慢路径事件分流**、**线程上下文直通（Thread Pass-Through）**、**计算/状态/环境三分离**，以及 **Watchdog 自动恢复与执行 Trace 追踪**。
+- **三套平级中枢 AI 工具矩阵（`03`、`09`、`10`）**：
+  - 明确 **GrokBot**、**Muse** 与 **DeepSeek** 作为三套平级全栈 AI 工具挂载在中枢核心位置（非分工，均覆盖全流程），支持单选切换、熔断互备与对照赛马。
+  - 补充 **前缀缓存（Context Caching）友好提示词结构**（静态规则前置、动态数据后置）与多轮工具调用保留 `reasoning_content` 的工程规范。
+
 ## [0.0.2] - 2026-12-07
 
 ### Added
