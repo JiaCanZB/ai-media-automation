@@ -11,6 +11,8 @@ All notable changes to `ai-media-automation` will be documented in this file.
   - 明确 **GrokBot**、**Muse** 与 **DeepSeek** 作为三套平级全栈 AI 工具挂载在中枢核心位置（非分工，均覆盖全流程），支持单选切换、熔断互备与对照赛马。
   - 补充 **前缀缓存（Context Caching）友好提示词结构**（静态规则前置、动态数据后置）与多轮工具调用保留 `reasoning_content` 的工程规范。
 
+- **补充海外平台适配规范（`02`、`10`）**：将平台矩阵由国内 4 端扩展至「抖音 / 小红书 / 视频号 / 快手 + X / TikTok / Facebook」7 端，补全 `post` 贴文形式、X 280 字符限制及海外 AI/广告披露规范。
+
 ## [0.0.2] - 2026-12-07
 
 ### Added
