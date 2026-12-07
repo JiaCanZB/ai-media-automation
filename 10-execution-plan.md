@@ -83,9 +83,9 @@
 └───────────────┬─────────────────────────────────────────────┘
                 ▼
 ┌─────────────────────────────────────────────────────────────┐
-│  Agent 层（每个都是纯函数：输入 → 结构化输出）               │
-│  collector → scorer → researcher → writer → visual → qc      │
-│  → packager（生成发布包）→ analyst（指标汇总/复盘）          │
+│  Agent 层（每个都是纯函数：输入 → 结构化输出，对齐 03 规范） │
+│  collector → intel → scorer → researcher → writer → visual   │
+│  → audio → editor → qc → repack → packager → analyst/reviewer│
 └───────────────┬─────────────────────────────────────────────┘
                 ▼
 ┌─────────────────────────────────────────────────────────────┐
@@ -106,8 +106,9 @@ ai-media-ops/
 ├── app/
 │   ├── core/            # config.py db.py logging.py models.py ids.py
 │   ├── llm/             # client.py（统一封装） schemas.py
-│   ├── agents/          # collector.py scorer.py researcher.py writer.py
-│   │                    # visual.py audio.py qc.py packager.py analyst.py
+│   ├── agents/          # collector.py intel.py scorer.py researcher.py
+│   │                    # writer.py visual.py audio.py editor.py qc.py
+│   │                    # repack.py packager.py engagement.py analyst.py reviewer.py
 │   ├── pipeline/        # tasks.py state.py scheduler.py retry.py
 │   ├── media/           # ffmpeg.py subtitle.py cover.py
 │   ├── rules/           # scoring_weights.yaml bans.yaml platforms/*.yaml
@@ -128,23 +129,47 @@ ai-media-ops/
 
 ---
 
-## 3. 数据模型（5 张核心表）
+## 3. 数据模型（8 张核心表，v0.0.2 升级）
 
-先建这 5 张，其他表等需要时再加。
+从 0.0.1 的 5 张表扩展至 8 张核心表，补齐「信号源、账号矩阵、A/B 实验与自然/投流隔离」。
+
+### signals（信号与对标增量）
+
+| 字段 | 说明 |
+|---|---|
+| id | `S-20261206-001` |
+| source | `hotlist` / `competitor` / `comment` / `search` / `private_domain` |
+| url / title | 信号链接与摘要 |
+| topic_tags | JSON 标签数组 |
+| heat / novelty | 热度值与 30 天去重相似度（0–1） |
+| is_competitor | 是否来自对标矩阵增量追踪（0/1） |
+| intent_comment_count | 高意向评论（`★`）数量 |
+| captured_at / status | 采集时间与处理状态（`new` / `promoted` / `ignored`） |
+
+### accounts（账号矩阵与流量池）
+
+| 字段 | 说明 |
+|---|---|
+| id | `acc_douyin_main` |
+| platform | `douyin` / `xhs` / `channels` / `kuaishou` |
+| handle | 账号昵称 |
+| role | `main` / `sub` / `legacy_enterprise` / `shop_live` |
+| pool_type | `creator`（达人池）/ `enterprise`（企业池）/ `shop`（店铺池） |
+| health_status | `clean` / `restricted` / `legacy_polluted` |
+| follower_count / updated_at | 粉丝数与更新时间 |
 
 ### topics（选题）
 
 | 字段 | 说明 |
 |---|---|
 | id | `T-20261206-001` |
-| title | 标题候选 |
-| claim | 一句话主张 |
-| pillar | 内容支柱 |
-| source_url / source_note | 信号来源 |
+| signal_id | 关联信号 ID |
+| title / claim / pillar | 标题候选、一句话主张、内容支柱 |
+| sweet_spot_tag | 客单/价值锚点标签（如 `3k-8k`） |
 | score_rel / score_heat / score_diff / score_exec / score_time | 五维 0–5 |
-| score_total | 加权总分 |
-| risk_level | low / mid / high |
-| status | draft / scored / approved / scheduled / dropped |
+| score_total | 加权总分（0–5，与 `scoring_weights.yaml` 对齐） |
+| risk_level | `low` / `mid` / `high` |
+| status | `draft` / `scored` / `approved` / `scheduled` / `dropped` |
 | decided_by / decided_at | 终判记录 |
 
 ### contents（内容）
@@ -152,43 +177,49 @@ ai-media-ops/
 | 字段 | 说明 |
 |---|---|
 | id | `C-20261206-001` |
-| topic_id | 关联选题 |
-| platform | douyin / xhs / channels / kuaishou |
-| format | video / image_text / long_video |
-| brief_json | Brief 结构化内容 |
-| script_md | 脚本稿 |
+| topic_id / account_id | 关联选题与发布账号 ID |
+| source_content_id / is_repack | 二创原内容 ID 与是否二创标记（防判重追踪） |
+| platform / format | `douyin` / `xhs` / `channels` / `kuaishou`；`video` / `image_text` / `long_video` |
+| brief_json / script_md | Brief 结构与脚本稿 |
 | prompt_version | 生成所用提示词版本 |
 | asset_paths | 素材路径列表 |
-| qc_report_json | 质检结果 |
-| qc_by / qc_at | 谁放行 |
+| qc_report_json / qc_by / qc_at | 质检报告与放行记录 |
 | publish_url / published_at | 发布信息 |
-| status | draft / in_review / approved / published / archived |
+| status | `draft` / `in_review` / `approved` / `scheduled` / `published` / `archived` |
 
 ### tasks（任务）
 
 | 字段 | 说明 |
 |---|---|
-| id / idempotency_key | 幂等键 = hash(topic_id + platform + step + plan_time) |
-| step | collect / score / brief / write / visual / qc / package / analyze |
-| state | queued / running / awaiting_review / approved / rejected / failed / dead_letter |
+| id / idempotency_key | 幂等键 = `hash(topic_id + account_id + platform + step + plan_time)` |
+| content_id / account_id / step | 关联内容、账号与环节（`collect / score / brief / write / visual / qc / repack / package / analyze`） |
+| traffic_type | `organic` / `paid` / `mixed` |
+| state | `queued` / `running` / `awaiting_review` / `approved` / `rejected` / `revising` / `failed` / `dead_letter` |
 | attempt / max_attempt | 重试计数 |
-| error | 错误信息 |
-| cost_tokens / cost_cny | 成本记录 |
+| error / cost_tokens / cost_cny | 错误信息与成本记录 |
 | created_at / updated_at | 时间戳 |
 
 ### metrics（指标）
 
 | 字段 | 说明 |
 |---|---|
-| content_id | 关联内容 |
-| window | `24h` / `72h` / `7d` |
+| content_id / account_id | 关联内容与账号 |
+| window / traffic_type / burst_type | `24h`/`72h`/`7d`；`organic`/`paid`/`mixed`；`new_burst`/`long_tail` |
 | impressions / clicks / ctr | 曝光与点击 |
 | watch_3s / finish_rate | 消费 |
-| likes / comments / saves / shares | 互动 |
-| followers_gained | 增长 |
-| leads / gmv | 变现 |
-| source | 后台导出 / 第三方工具 / 手工录入 |
-| captured_at | 采集时间 |
+| likes / comments / saves / shares / high_intent_comments | 互动与高意向评论 `★` |
+| followers_gained / leads / gmv / ad_spend_cny / refunds | 增长、变现、投流消耗与退货数 |
+| source / captured_at | 数据来源与采集时间 |
+
+### experiments（A/B 实验与投流测试）
+
+| 字段 | 说明 |
+|---|---|
+| id / name | `E-20261206-001` 与实验名称 |
+| variable / hypothesis | 测试变量（`title`/`cover`/`hook`/`duration`/`slot`/`ad`）与假设 |
+| control_content_id / variant_content_id | 对照组与实验组内容 ID |
+| status / winner / conclusion | `running`/`stopped`/`concluded`、胜出方与结论 |
+| written_back_at | 回写至规则/提示词的时间 |
 
 ### rules（规则与知识，带版本）
 
@@ -211,10 +242,10 @@ ai-media-ops/
 
 | 任务 | 动作 | 交付物 | 验收 |
 |---|---|---|---|
-| 0.1 | 写定位：给谁看、解决什么、凭什么信你 | `docs/positioning.md`（1 页） | 能一句话说清 |
-| 0.2 | 定 3 条内容支柱 + 1 个固定栏目 | `docs/pillars.md` | 每条支柱有 3 个示例选题 |
-| 0.3 | 列 5–10 个信息源 | `docs/sources.md` | 每源写清更新频率与抓取方式 |
-| 0.4 | 建 5 张表（SQLite） | `data/app.db` + 建表脚本 | 能手工插入一条选题并查出 |
+| 0.1 | 写定位与甜点区：给谁看、解决什么、凭什么信你、主力客单区间 | `docs/positioning.md`（1 页） | 能一句话说清 |
+| 0.2 | 定 3 条内容支柱 + 账号矩阵隔离表（达人/企业/店铺池） | `docs/pillars.md` + `docs/matrix.md` | 无同质化撞脸与互 `@` 死循环 |
+| 0.3 | 列 5–10 个信息源 + 3 梯队对标监测表 | `docs/sources.md` | 每源写清更新频率与抓取方式 |
+| 0.4 | 建 8 张核心表（SQLite） | `data/app.db` + 建表脚本 | 能手工插入账号/信号/选题并查出 |
 | 0.5 | 手工做 10 条内容（抖音） | 10 条完整记录 | 每条都有 Brief、脚本、质检、发布链接 |
 | 0.6 | 记录每环节耗时与返工原因 | `docs/baseline.md` | 有基线数字 |
 
@@ -325,7 +356,7 @@ cp .env.example .env   # 填入真实密钥，.env 不入库
 printf '.env\n.venv/\ndata/app.db\ndata/assets/\n__pycache__/\n*.pyc\n' > .gitignore
 ```
 
-### 步骤 4：初始化数据库（5 张表）
+### 步骤 4：初始化数据库（8 张核心表）
 
 ```bash
 cat > scripts/init_db.py <<'EOF'
@@ -334,31 +365,53 @@ db = pathlib.Path("data/app.db")
 db.parent.mkdir(parents=True, exist_ok=True)
 con = sqlite3.connect(db)
 con.executescript("""
+CREATE TABLE IF NOT EXISTS signals (
+  id TEXT PRIMARY KEY, source TEXT, url TEXT, title TEXT,
+  topic_tags TEXT, heat REAL, novelty REAL,
+  is_competitor INTEGER DEFAULT 0, intent_comment_count INTEGER DEFAULT 0,
+  captured_at TEXT, status TEXT DEFAULT 'new'
+);
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY, platform TEXT, handle TEXT, role TEXT,
+  pool_type TEXT DEFAULT 'creator', health_status TEXT DEFAULT 'clean',
+  follower_count INTEGER DEFAULT 0, updated_at TEXT
+);
 CREATE TABLE IF NOT EXISTS topics (
-  id TEXT PRIMARY KEY, title TEXT, claim TEXT, pillar TEXT,
-  source_url TEXT, source_note TEXT,
+  id TEXT PRIMARY KEY, signal_id TEXT, title TEXT, claim TEXT, pillar TEXT,
+  sweet_spot_tag TEXT, source_url TEXT, source_note TEXT,
   score_rel REAL, score_heat REAL, score_diff REAL, score_exec REAL, score_time REAL,
   score_total REAL, risk_level TEXT DEFAULT 'low',
   status TEXT DEFAULT 'draft', decided_by TEXT, decided_at TEXT
 );
 CREATE TABLE IF NOT EXISTS contents (
-  id TEXT PRIMARY KEY, topic_id TEXT, platform TEXT, format TEXT,
+  id TEXT PRIMARY KEY, topic_id TEXT, account_id TEXT,
+  source_content_id TEXT, is_repack INTEGER DEFAULT 0,
+  platform TEXT, format TEXT,
   brief_json TEXT, script_md TEXT, prompt_version TEXT, asset_paths TEXT,
   qc_report_json TEXT, qc_by TEXT, qc_at TEXT,
   publish_url TEXT, published_at TEXT, status TEXT DEFAULT 'draft'
 );
 CREATE TABLE IF NOT EXISTS tasks (
-  id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, content_id TEXT, step TEXT,
+  id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, content_id TEXT, account_id TEXT,
+  step TEXT, traffic_type TEXT DEFAULT 'organic',
   state TEXT DEFAULT 'queued', attempt INTEGER DEFAULT 0, max_attempt INTEGER DEFAULT 3,
   error TEXT, cost_tokens INTEGER, cost_cny REAL, created_at TEXT, updated_at TEXT
 );
 CREATE TABLE IF NOT EXISTS metrics (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, content_id TEXT, window TEXT,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, content_id TEXT, account_id TEXT,
+  window TEXT, traffic_type TEXT DEFAULT 'organic', burst_type TEXT DEFAULT 'new_burst',
   impressions INTEGER, clicks INTEGER, ctr REAL,
   watch_3s REAL, finish_rate REAL,
   likes INTEGER, comments INTEGER, saves INTEGER, shares INTEGER,
+  high_intent_comments INTEGER DEFAULT 0,
   followers_gained INTEGER, leads INTEGER, gmv REAL,
+  ad_spend_cny REAL DEFAULT 0.0, refunds INTEGER DEFAULT 0,
   source TEXT, captured_at TEXT
+);
+CREATE TABLE IF NOT EXISTS experiments (
+  id TEXT PRIMARY KEY, name TEXT, variable TEXT, hypothesis TEXT,
+  control_content_id TEXT, variant_content_id TEXT,
+  status TEXT DEFAULT 'running', winner TEXT, conclusion TEXT, written_back_at TEXT
 );
 CREATE TABLE IF NOT EXISTS rules (
   key TEXT, version INTEGER, value_json TEXT,
@@ -381,7 +434,7 @@ python scripts/init_db.py
 3. 凭什么信我？（经历、数据、案例、方法）
 4. 关注我之后能得到什么？（关注理由）
 
-再创建 `docs/pillars.md`：3 条内容支柱，每条写 3 个示例选题。**没有支柱，选题打分就没有相关性维度。**
+再创建 `docs/pillars.md`：3 条内容支柱，每条写 3 个示例选题；并按 [11](./11-strategy-and-matrix.md) 与 [12](./12-monetization-and-traffic.md) 写清 `docs/matrix.md`（账号流量池隔离）和 `docs/monetization.md`（投流止损与私域承接）。**没有支柱与定位，后续所有自动化都会放大偏差。**
 
 ### 步骤 6：建规则文件
 
@@ -567,8 +620,8 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 ## 11. 阶段验收清单
 
 ### 阶段 0
-- [ ] 定位与 3 条内容支柱已成文
-- [ ] 5 张表建好，能手工插入与查询
+- [ ] 定位、甜点区、3 条内容支柱与矩阵隔离表已成文
+- [ ] 8 张核心表建好，能手工插入账号/信号/选题并查询
 - [ ] 10 条内容全流程留痕
 - [ ] 有每环节耗时基线
 
@@ -605,8 +658,10 @@ python -m app.cli collect            # 采集信号
 python -m app.cli score --topic T-20261206-001
 python -m app.cli write --topic T-20261206-001 --platform douyin
 python -m app.cli qc --content C-20261206-001
+python -m app.cli repack --content C-20261206-001 --target-account acc_xhs_sub
 python -m app.cli package --content C-20261206-001   # 生成发布包
-python -m app.cli metrics --import data/exports/douyin_20261206.csv
+python -m app.cli metrics --import data/exports/douyin_20261206.csv --traffic organic
+python -m app.cli experiment --id E-20261206-001     # 查看 A/B 或投流测试结果
 python -m app.cli report --week 2026-W49
 
 # 运维

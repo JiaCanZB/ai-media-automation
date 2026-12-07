@@ -8,23 +8,25 @@
 
 设计原则：**一个 Agent 只做一件事，输出结构化产物。** 不要做一个「万能运营 Agent」。
 
-| Agent | 职责 | 输入 | 输出 | 模型档位 |
-|---|---|---|---|---|
-| 采集 Agent | 抓取/清洗/去重/打标签 | 信息源配置 | 信号条目 | 小模型 |
-| 情报 Agent | 聚类趋势、竞品拆解、提炼选题候选 | 信号条目 | 选题候选 + 简报 | 中模型 |
-| 选题 Agent | 打分、分档、风险标注 | 选题候选 + 历史表现 | 选题卡 | 中模型 |
-| 研究 Agent | 查证事实、整理来源 | 选题卡 | 事实清单 + 来源链接 | 强模型 + 检索 |
-| 主编 Agent | 终判选题、分配排期 | 选题卡池 | 排期指令 | 强模型（人可覆盖） |
-| 脚本 Agent | 写脚本/文案 | Brief + 风格指南 | 脚本稿 | 强模型 |
-| 视觉 Agent | 生成图像/视频/封面 | 脚本 + 视觉规范 | 素材文件 | 图像/视频模型 |
-| 配音 Agent | TTS、音画对齐 | 脚本 | 音频 | TTS |
-| 剪辑 Agent | 合成、字幕、规格适配 | 素材 + 规格 | 成片 | 工具型 |
-| 质检 Agent | 逐项检查并出报告 | 内容包 + 规则库 | 质检报告 | 中模型 + 规则 |
-| 发布 Agent | 平台适配与发布 | 内容包 + 日历 | 发布记录 | 工具型 |
-| 互动 Agent | 评论分类、起草回复 | 评论流 + 话术库 | 回复草稿 | 中模型 |
-| 数据 Agent | 采集指标、计算、异常检测 | 平台数据 | 指标表 + 异常告警 | 小/中模型 |
-| 复盘 Agent | 归因、结论、生成回写清单 | 指标 + 内容元数据 | 复盘报告 | 强模型 |
-| 调度 Agent | 派单、状态推进、重试 | 任务队列 | 任务状态 | 规则为主 |
+| Agent | 代码标识 | 职责 | 输入 | 输出 | 模型档位 |
+|---|---|---|---|---|---|
+| 采集 Agent | `collector` | 抓取/清洗/去重/打标签 | 信息源配置 | 信号条目 | 小模型 |
+| 情报 Agent | `intel` | 聚类趋势、对标增量拆解、提炼选题候选 | 信号条目 | 选题候选 + 简报 | 中模型 |
+| 选题 Agent | `scorer` | 五维打分、分档、风险标注 | 选题候选 + 历史表现 | 选题卡 | 中模型 |
+| 研究 Agent | `researcher` | 查证事实、整理可访问来源 | 选题卡 | 事实清单 + 来源链接 | 强模型 + 检索 |
+| 主编 Agent | `chief_editor` | 终判选题、分配账号与排期 | 选题卡池 + 矩阵表 | 排期指令 | 强模型（人可覆盖） |
+| 脚本 Agent | `writer` | 写脚本/文案（含标题与封面文案） | Brief + 风格指南 | 脚本稿 | 强模型 |
+| 视觉 Agent | `visual` | 生成图像/视频/封面（锁定参考图） | 脚本 + 视觉规范 | 素材文件 | 图像/视频模型 |
+| 配音 Agent | `audio` | TTS、音画对齐、字幕切分 | 脚本 | 音频 + 字幕 | TTS / ASR |
+| 剪辑 Agent | `editor` | 合成、字幕压制、基础剪辑 | 素材 + 规格 | 成片初版 | 工具型 |
+| 质检 Agent | `qc` | 规则 + 模型双层检查并出报告 | 内容包 + 规则库 | 质检报告 | 中模型 + 规则 |
+| 适配改写 Agent | `repack` | 跨平台语态改写、二创防判重转换 | 原内容包 + 平台规则 | 适配/二创包 | 中/强模型 + 工具 |
+| 打包 Agent | `packager` | 生成可直接发布的标准发布包 | 通过质检的内容包 | 发布包 | 工具型 |
+| 发布 Agent | `publisher` | 平台发布执行（受闸门控制） | 发布包 + 日历 | 发布记录 | 工具型 |
+| 互动 Agent | `engagement` | 评论分类、高意向 `★` 提取、起草回复 | 评论流 + 话术库 | 回复草稿 + 线索 | 中模型 |
+| 数据 Agent | `analyst` | 采集指标（区分自然/投流）、异常检测 | 平台数据 | 指标表 + 异常告警 | 小/中模型 |
+| 复盘 Agent | `reviewer` | 归因、A/B 结论、生成回写清单 | 指标 + 内容元数据 | 复盘报告 + 回写单 | 强模型 |
+| 调度 Agent | `dispatcher` | 派单、状态推进、重试与限流 | 任务队列 | 任务状态 | 规则为主 |
 
 「模型档位」：强模型做创作与判断，中模型做结构化处理，小模型做分类抽取。**用强模型做分类是纯浪费。**
 
@@ -84,9 +86,18 @@ created → queued → running → awaiting_review → approved → scheduled �
 
 ### 必备字段
 
-`task_id`、`idempotency_key`、`content_id`、`prompt_version`、`state`、`attempt`、`owner`、`created_at/updated_at`、`error`、`cost`。
+`task_id`、`idempotency_key`、`content_id`、`account_id`、`traffic_type`、`prompt_version`、`state`、`attempt`、`owner`、`created_at/updated_at`、`error`、`cost`。
 
-**幂等键**：`hash(选题ID + 平台 + 计划发布时间)`，防止重复发布。
+**幂等键**：`hash(选题ID + 账号ID + 平台 + 步骤 + 计划发布时间)`，防止重复执行与重复发布。
+
+### 跨表状态映射（对齐 `topics` / `contents` / `tasks`）
+
+| 流水线阶段 | `topics.status` | `contents.status` | `tasks.state` |
+|---|---|---|---|
+| 选题与打分 | `draft` / `scored` / `approved` / `dropped` | — | `queued` → `running` → `approved` |
+| 生产与质检 | `scheduled` | `draft` → `in_review` | `running` → `awaiting_review`（驳回入 `rejected`/`revising`） |
+| 放行与发布 | `scheduled` | `approved` → `scheduled` → `published` | `approved` → `running` → `approved`（发布记录落库） |
+| 复盘与归档 | `scheduled` | `published` → `archived` | `approved` |
 
 ---
 
@@ -122,7 +133,7 @@ created → queued → running → awaiting_review → approved → scheduled �
 
 ### 规则
 
-1. 输出必须是可解析的结构（JSON/YAML），不要自由文本
+1. **输出必须可程序解析**：默认严格输出 JSON；仅长文本创作类 Agent（如 `writer` 脚本稿）允许采用「Markdown 正文 + 末尾结构化 JSON 元数据块」格式，确保正文可读性与元数据解析兼容
 2. 提示词要**版本化**，每次改动记录原因和效果
 3. 每个 Agent 维护一个**评测集**（10–30 条典型输入 + 期望输出特征），改动后跑回归
 4. 约束写「可判定」的，不写「有吸引力」这类无法验收的词
