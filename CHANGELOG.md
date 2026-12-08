@@ -2,6 +2,12 @@
 
 All notable changes to `ai-media-automation` will be documented in this file.
 
+## [0.0.4] - 2026-12-08
+
+### Documentation
+- 在首页区分运营框架蓝图与代码库已实现功能。
+- 落地计划改用现有 CLI；分开说明四端首期顺序、七端规则覆盖和实际平台接入状态。
+
 ## [0.0.3] - 2026-12-07
 
 ### Added & Changed
