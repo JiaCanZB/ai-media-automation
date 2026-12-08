@@ -19,6 +19,25 @@
 
 知识库给出流程、SOP 和模板；可运行部分以代码仓的 [快速上手](https://github.com/JiaCanZB/ai-media-ops) 和 [落地计划的命令速查](./10-execution-plan.md) 为准。质检通过不等于自动发布。
 
+## 判断决策层：Laya / Jev（v0.0.4 设计补充）
+
+**Laya 和 Jev 是同一层的两个平行后端，相互可替代，不是前后两道审核。** 两者回答事先定义的选择题、评分题和是非题，输出结构化结果，不负责写稿或执行操作。既有的 GrokBot / Muse / DeepSeek 三工具仍按原设计平行可替换；新增的是专用的判断层，不替换三工具。
+
+| 后端 | 能力与使用方式 |
+|---|---|
+| **Laya** | 开源、可自托管的 System 1 决策模型。有多语种权重；可用 Python SDK 加载模型后调用 `predict(state, questions)`，或部署自己的 HTTP 服务。常用题型是 `choice`、`score`、`noul`；准备好本地权重和依赖后可在本地推理，适合需要保留在内部的素材。[项目与 Quickstart](https://github.com/NandhaKishorM/laya#quickstart) |
+| **Jev** | TypeSafe AI 的托管 System One 模型。把业务状态与命名问题交给 API，取回类型化的选择、评分和是非判断及概率信息。可用 TypeSafe 的 `systemOne`，或带授权密钥调用 Vercel AI Gateway 的 `POST /v1/evaluate`（Gateway 用 `boolean` 表示是非题）。[TypeSafe 模型介绍](https://typesafe.ai/blog/introducing-system-one-models-and-jev) · [Gateway 接入指南](https://vercel.com/changelog/ai-gateway-now-supports-typesafe-clients-and-http-api-for-jev) |
+
+| 放在哪一步 | 问什么 | 输出怎么用 |
+|---|---|---|
+| 情报 / 选题 | 这条信号更接近哪个内容支柱？证据是否够用？ | 选一个有限标签。资料不足则补证，不编造来源。 |
+| 制作 / 质检 | 初稿是可继续质检、要补证，还是必须人工复核？ | 只改任务去向，不给自动发布授权。硬规则命中直接拦截。 |
+| 运营 / 复盘 | 反馈属于售前、售后还是异常？哪个问题该先复核？ | 给出标签或优先级，由运营处理，不自动回复、联系客户或调整正式规则。 |
+
+落地顺序：先用人工标注过的真实样本（脱敏后）只记录模型建议，不改变队列。选其中一个当主后端，另一个作可替代后端；服务不可用才按数据权限切换，低置信、拒答或冲突直接给人复核。两者可替换的是**流程角色和项目接口**，不是原始 API、置信度或实际命中率。需要在本地保留的输入不转给托管模型。
+
+**交付状态：这是 v0.0.4 的设计补充，不代表已改工作流或上线。** 工程约定见 [运行中枢 README](https://github.com/JiaCanZB/ai-media-ops)。
+
 ## 一、框架全景
 
 ```

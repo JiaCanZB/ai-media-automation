@@ -7,6 +7,7 @@ All notable changes to `ai-media-automation` will be documented in this file.
 ### Documentation
 - 在首页区分运营框架蓝图与代码库已实现功能。
 - 落地计划改用现有 CLI；分开说明四端首期顺序、七端规则覆盖和实际平台接入状态。
+- 补充 Laya 与 Jev 平行、可替换的结构化判断层及适用场景、接入与降级边界；仅文档，不改变现有三工具或运行逻辑。
 
 ## [0.0.3] - 2026-12-07
 
