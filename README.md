@@ -1,6 +1,6 @@
-# AI 全自动化自媒体运营框架（v0.0.4）
+# AI 全自动化自媒体运营框架（v0.0.5）
 
-> 当前版本：`v0.0.4` ｜ 变更记录见 [CHANGELOG.md](./CHANGELOG.md) ｜ 可运行中枢代码仓：<https://github.com/JiaCanZB/ai-media-ops>
+> 当前版本：`v0.0.5` ｜ 变更记录见 [CHANGELOG.md](./CHANGELOG.md) ｜ 可运行中枢代码仓：<https://github.com/JiaCanZB/ai-media-ops>
 
 一套可落地的知识库：把自媒体运营拆成**可编排、可度量、可回滚**的流水线，让 AI Agent 承担重复劳动，人只做三件事——**定方向、做判断、担责任**。
 
@@ -11,9 +11,9 @@
 
 ## 先区分框架与当前实现
 
-| 状态 | v0.0.4 的范围 |
+| 状态 | v0.0.5 的范围 |
 |---|---|
-| 已实现 | 选题打分、脚本初稿、机器质检与人工审核闸门、复盘报告、规则迭代提案；中枢支持任务队列、重试、暂停与恢复。 |
+| 已实现 | 选题打分、脚本初稿、机器质检与人工审核闸门、复盘报告、规则迭代提案；中枢支持任务队列、重试、暂停与恢复；新增两组的三层离线演示。 |
 | 人工执行 | 选题与内容终审、媒体制作与跨平台适配、平台后台发布、提供或录入真实运营数据；规则提案获人工批准后才生效。 |
 | 规划中 | 自动采集、素材生成与剪辑编排、平台直连发布与指标自动回传。适配规则覆盖七个平台，不代表已接通七个平台。 |
 
@@ -37,6 +37,24 @@
 落地顺序：先用人工标注过的真实样本（脱敏后）只记录模型建议，不改变队列。选其中一个当主后端，另一个作可替代后端；服务不可用才按数据权限切换，低置信、拒答或冲突直接给人复核。两者可替换的是**流程角色和项目接口**，不是原始 API、置信度或实际命中率。需要在本地保留的输入不转给托管模型。
 
 **交付状态：这是 v0.0.4 的设计补充，不代表已改工作流或上线。** 工程约定见 [运行中枢 README](https://github.com/JiaCanZB/ai-media-ops)。
+
+## 三层 Agent 与横向项目组
+
+```text
+最高层   Super-Agent                 定目标、授权、裁决
+             ↓ 授权 / 裁决  ↑ 升级 / 交付
+传输层   内容组协调 Agent  ⇄  质检组协调 Agent
+             ↓ 派发 ↑ 回传         ↓ 派发 ↑ 回传
+基础层   写稿／补证 Agent       质检 Agent
+```
+
+| Agent 层级 | 输入与职责 | 输出与权限 |
+|---|---|---|
+| L1 最高层 Super-Agent | 接收目标，设置优先级、项目组范围与验收标准；裁决跨组、低置信或超权限问题 | 向传输层交付授权任务或裁决；不替代人工发布授权 |
+| L2 传输层 Agent | 接收目标、依赖与产物；在本组授权内判断、下派、跟踪及跨组交接 | 向基础层发限定任务；向其他传输 Agent 交接允许的产物；异常带上下文向上报 |
+| L3 基础层 Agent | 执行传输层交给本组的任务 | 回交产物、证据或阻塞；不跨组派发、不扩大权限 |
+
+分组不是第四层。组内执行产物先回传本组，跨组由传输 Agent 交接。Laya/Jev 是同层判断候选；GrokBot/Muse/DeepSeek 是可替换执行能力。v0.0.5 的离线演示覆盖内容组到质检组交接、缺证上报后回派补证和高风险人工闸门；不代表已接入真实模型、平台发布或所有业务组。见 [03 编排与交接契约](./03-agents-and-orchestration.md) 和 [代码库演示](https://github.com/JiaCanZB/ai-media-ops)。
 
 ## 一、框架全景
 
@@ -73,7 +91,7 @@
 |---|---|---|
 | [01-framework-overview.md](./01-framework-overview.md) | 六层架构、自动化分级 L0–L4、八条设计原则 | 所有人，第一篇 |
 | [02-content-pipeline.md](./02-content-pipeline.md) | 十环节流水线 SOP：输入、产物、验收、失败处理 | 内容负责人 |
-| [03-agents-and-orchestration.md](./03-agents-and-orchestration.md) | Super-Agent Router-Worker 架构、三套平级中枢工具（GrokBot/Muse/DeepSeek）、状态机与前缀缓存 | 技术负责人 |
+| [03-agents-and-orchestration.md](./03-agents-and-orchestration.md) | 三层 Agent、项目组交接与升级、平级模型工具、状态机 | 技术负责人 |
 | [04-data-and-feedback-loop.md](./04-data-and-feedback-loop.md) | 指标金字塔、归因、复盘节奏、反馈回写清单 | 运营/数据 |
 | [05-operations-and-engagement.md](./05-operations-and-engagement.md) | 评论私信自动化边界、粉丝分层、危机预案 | 运营 |
 | [06-compliance-and-guardrails.md](./06-compliance-and-guardrails.md) | 平台规则、内容合规、风险分级、人工闸门、熔断 | 所有人，必读 |
