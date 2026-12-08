@@ -9,6 +9,9 @@ All notable changes to `ai-media-automation` will be documented in this file.
 - 落地计划改用现有 CLI；分开说明四端首期顺序、七端规则覆盖和实际平台接入状态。
 - 补充 Laya 与 Jev 平行、可替换的结构化判断层及适用场景、接入与降级边界；仅文档，不改变现有三工具或运行逻辑。
 
+### Fixed
+- 补齐空测试库的 `seed`、ID 传递和质检步骤，说明演示数据隔离及周报按 UTC ISO 周筛选，不将过关误写为自动打包。
+
 ## [0.0.3] - 2026-12-07
 
 ### Added & Changed

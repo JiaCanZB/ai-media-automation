@@ -662,10 +662,13 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 )
 ```
 
+每次演示使用独立数据库和导出目录，不覆盖工作库数据。
+
 工作环境中的现有入口：
 
 ```bash
 python3 -m app.cli init                  # 初始化工作库
+python3 -m app.cli seed --platform douyin # 仅在测试库生成示例选题和内容；记录输出中的两个 ID
 python3 -m app.cli --help                # 查看当前入口和参数
 python3 -m app.cli tools                 # 查看工具配置状态
 python3 -m app.cli health                # 查看中枢健康报告
@@ -673,6 +676,17 @@ python3 -m app.cli tasks                 # 查看队列统计
 python3 -m unittest discover -s tests -v   # 建议仍在无密钥的干净检出运行
 ```
 
-选题打分、脚本和质检分别查看 `score --help`、`write --help`、`qc --help`。打分用已有选题 ID（`--topic`）；写稿和质检用已有内容 ID（`--content`）。`report` 可生成已有数据的周报。自动采集、跨平台改写命令、独立打包命令、指标导入和实验查询目前不是已交付的 CLI，不在快速上手中执行。
+在干净测试库先运行 `init` 和 `seed`。将下面两个示例值替换成刚才输出的真实 ID，再按顺序执行。不要对正式运营库运行 `seed`。
+
+```bash
+TOPIC_ID='替换为 seed 输出中的 topic_id'
+CONTENT_ID='替换为 seed 输出中的 content_id'
+python3 -m app.cli score --topic "$TOPIC_ID"
+python3 -m app.cli write --content "$CONTENT_ID"
+python3 -m app.cli qc --content "$CONTENT_ID"
+python3 -m app.cli report
+```
+
+周报默认统计当前 UTC 周（周一至周日），也可指定历史周，例如 `python3 -m app.cli report --week 2026-W50`。周报只纳入该周的已有记录；`seed` 创建的是选题与内容，不会补入指标。自动采集、跨平台改写命令、独立打包命令、指标导入和实验查询目前不是已交付的 CLI，不在快速上手中执行。
 
 **下一步**：先用 Mock 看清现有流程，再写定位和三条内容支柱；从一个国内平台人工跑通发稿和复盘，再扩展到其他平台。
