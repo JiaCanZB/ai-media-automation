@@ -1,6 +1,7 @@
-# 10 落地执行计划（1 人 / 四平台 / 全自建）
+# 10 落地执行计划（1 人 / 国内优先 / 全自建）
 
-> 适用前提：**一个人**、主攻**抖音 + 小红书 + 视频号 + 快手**、技术路线**全自建代码**。
+> 适用前提：**一个人**、首期主攻**抖音 + 小红书 + 视频号 + 快手**、技术路线**全自建代码**。代码库已提供国内 4 端与海外 3 端的内容适配规则，不代表七个平台已打通发布或指标回传。
+> 已有代码库的读者，请直接用文末 **v0.0.4 命令速查**。下文的目标技术栈和从零实现样例是规划，不是当前仓库的安装说明。
 > 其他配置见 [07-roadmap.md](./07-roadmap.md) 的通用路线。
 > 平台规则、API 开放范围、价格与配额变化频繁，文中所有平台相关参数**必须以官方最新文档核验后再写进代码**。
 
@@ -314,7 +315,7 @@ ai-media-ops/
 
 ## 5. 第一步操作（今天就能做）
 
-按顺序执行，做完这 10 步就具备阶段 0 的骨架。
+以下 10 步是从零实现的设计样例，保留用于理解阶段 0 的骨架。已有代码仓的读者不要照抄创建目录、覆盖配置或重建数据库；用文末已验证存在的 CLI 入口开始，再做步骤 5 的定位与支柱。
 
 ### 步骤 1：建代码仓与目录
 
@@ -570,7 +571,7 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 | AI / 广告标识 | 按平台要求 | 按平台要求 | 按平台要求 | 按平台要求 | 需商业/AI 披露 | 强制 AI 标识开关 | 强制商业/AI 标注 |
 | 数据获取 | 后台导出 + 第三方 | 后台导出 | 后台导出 | 后台导出 | 后台导出 / API | Creator Center | Meta Suite |
 
-**落地动作**：为每个平台建 `rules/platforms.json` 配置（含 `format`、`language`、`max_script_chars`、`max_title_chars`）；每次平台规则变更更新版本号并记录日期。
+**落地动作**：当前七端内容规则维护在代码仓的 [`app/rules/platforms.json`](https://github.com/JiaCanZB/ai-media-ops/blob/main/app/rules/platforms.json)。这些是内部适配与质检规则，不是平台 API 接入清单；修改规则时记录核验日期与依据。
 
 **跨平台复用原则**：一稿多平台必须按平台形式（视频时间轴 / 图集 / 短帖）与语言改写开头与结尾，不做原样搬运。
 
@@ -647,30 +648,31 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 
 ---
 
-## 12. 附录：命令速查
+## 12. 附录：v0.0.4 命令速查
+
+在 [ai-media-ops](https://github.com/JiaCanZB/ai-media-ops) 的根目录运行。第一次上手用 Python 3.10+，不需要安装额外库。`demo` 是模拟业务演示，不是强制离线模式。它会尝试指定工具；若在配置了真实密钥的环境中启动，可能调用远程服务并产生费用。下面在**没有 `.env` 的干净检出**中清空继承的环境变量，再运行 Mock 演示。无需安装额外依赖，也不使用真实密钥。
 
 ```bash
-# 环境
-source .venv/bin/activate && set -a && source .env && set +a
-
-# 初始化
-python scripts/init_db.py
-
-# 阶段 1 之后逐步具备
-python -m app.cli collect            # 采集信号
-python -m app.cli score --topic T-20261206-001
-python -m app.cli write --topic T-20261206-001 --platform douyin
-python -m app.cli qc --content C-20261206-001
-python -m app.cli repack --content C-20261206-001 --target-account acc_xhs_sub
-python -m app.cli package --content C-20261206-001   # 生成发布包
-python -m app.cli metrics --import data/exports/douyin_20261206.csv --traffic organic
-python -m app.cli experiment --id E-20261206-001     # 查看 A/B 或投流测试结果
-python -m app.cli report --week 2026-W49
-
-# 运维
-python scripts/pause.py              # 一键暂停
-python scripts/resume.py             # 恢复
-python eval/run_eval.py --agent writer
+(
+  if [ -e .env ]; then
+    printf '%s\n' '已有 .env：请换到干净检出运行，勿改现有配置。' >&2
+    exit 1
+  fi
+  env -i PATH="$PATH" HOME="$HOME" OPS_TOOL=mock OPS_FALLBACK_TOOL=mock python3 -m app.cli demo
+)
 ```
 
-**下一步**：从「步骤 1」开始执行，今天做到「步骤 5」（定位与支柱）。定位没写清，后面所有自动化都会放大偏差。
+工作环境中的现有入口：
+
+```bash
+python3 -m app.cli init                  # 初始化工作库
+python3 -m app.cli --help                # 查看当前入口和参数
+python3 -m app.cli tools                 # 查看工具配置状态
+python3 -m app.cli health                # 查看中枢健康报告
+python3 -m app.cli tasks                 # 查看队列统计
+python3 -m unittest discover -s tests -v   # 建议仍在无密钥的干净检出运行
+```
+
+选题打分、脚本和质检分别查看 `score --help`、`write --help`、`qc --help`。打分用已有选题 ID（`--topic`）；写稿和质检用已有内容 ID（`--content`）。`report` 可生成已有数据的周报。自动采集、跨平台改写命令、独立打包命令、指标导入和实验查询目前不是已交付的 CLI，不在快速上手中执行。
+
+**下一步**：先用 Mock 看清现有流程，再写定位和三条内容支柱；从一个国内平台人工跑通发稿和复盘，再扩展到其他平台。
