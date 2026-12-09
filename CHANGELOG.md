@@ -5,6 +5,7 @@ All notable changes to `ai-media-automation` will be documented in this file.
 ## [0.0.5] - 2026-12-09
 
 ### Added
+- 补充 Laya/Jev 离线判断：主备可以互换，超时或返回无效时只切换一次；低置信、明确要求人审或两边失败时记录人工待审任务。保留证据检查和质检闸门，不接真实模型。
 - 重组 README、编排契约和落地计划为三层多组；明确跨组交接、上报回派和人工闸门。
 - 明确已跑通两组离线示例；Laya/Jev 与既有三工具继续保持各自的平行可替换定位。
 
