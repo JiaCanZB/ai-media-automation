@@ -2,6 +2,12 @@
 
 All notable changes to `ai-media-automation` will be documented in this file.
 
+## [0.0.5] - 2026-12-09
+
+### Added
+- 重组 README、编排契约和落地计划为三层多组；明确跨组交接、上报回派和人工闸门。
+- 明确已跑通两组离线示例；Laya/Jev 与既有三工具继续保持各自的平行可替换定位。
+
 ## [0.0.4] - 2026-12-08
 
 ### Documentation
