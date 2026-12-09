@@ -641,7 +641,7 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 
 每次演示使用独立数据库和导出目录，不覆盖工作库数据。
 
-同一个无密钥环境也可执行 `python3 -m app.cli project-demo --scenario normal`、`--scenario low-confidence` 或 `--scenario high-risk`。分别验证正常跨组交接、缺证上报与回派、高风险保留人工审核。命令输出审计文件路径。
+同一个无密钥环境也可执行 `python3 -m app.cli project-demo --scenario normal`、`--scenario low-confidence` 或 `--scenario high-risk`。分别验证正常跨组交接、缺证上报与回派、高风险保留人工审核。命令输出审计文件路径。可加 `--decision-backend laya --decision-case primary-unavailable` 模拟 Laya 超时切到 Jev，换 `jev` 可验证反向。用 `primary-invalid` 验证无效输出切换；用 `both-unavailable`、`uncertain` 或 `human-review` 验证转人工及待审入库。只模拟路由，不加载真实模型。
 
 工作环境中的现有入口：
 
