@@ -1,7 +1,7 @@
 # 10 落地执行计划（1 人 / 国内优先 / 全自建）
 
 > 适用前提：**一个人**、首期主攻**抖音 + 小红书 + 视频号 + 快手**、技术路线**全自建代码**。代码库已提供国内 4 端与海外 3 端的内容适配规则，不代表七个平台已打通发布或指标回传。
-> 已有代码库的读者，请直接用文末 **v0.0.5 命令速查**。下文的目标技术栈和从零实现样例是规划，不是当前仓库的安装说明。
+> 已有代码库的读者，请直接用文末 **v0.0.6 命令速查**。下文的目标技术栈和从零实现样例是规划，不是当前仓库的安装说明。
 > 其他配置见 [07-roadmap.md](./07-roadmap.md) 的通用路线。
 > 平台规则、API 开放范围、价格与配额变化频繁，文中所有平台相关参数**必须以官方最新文档核验后再写进代码**。
 
@@ -80,7 +80,7 @@
 基础层   写稿／补证 Agent       质检 Agent
 ```
 
-三层各自的输入、权限以及跨组契约见 [03 Agent 角色与编排](./03-agents-and-orchestration.md)。控制面（队列、风险闸门、SQLite、追踪）和三套可替换执行工具是共用底座，不是组织层级。v0.0.5 已可运行两组的隔离项目演示；以下目录和更广业务能力是路线图，而不是已交付清单。发布与真实指标录入仍人工进行。
+三层各自的输入、权限以及跨组契约见 [03 Agent 角色与编排](./03-agents-and-orchestration.md)。控制面（队列、风险闸门、SQLite、追踪）和三套可替换执行工具是共用底座，不是组织层级。v0.0.6 可运行五组的隔离工作流，保留 v0.0.5 两组演示；以下目录和更广业务能力是路线图，而不是已交付清单。发布与真实指标录入仍人工进行。
 
 ### 目录结构
 
@@ -625,7 +625,7 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 
 ---
 
-## 12. 附录：v0.0.5 命令速查
+## 12. 附录：v0.0.6 命令速查
 
 在 [ai-media-ops](https://github.com/JiaCanZB/ai-media-ops) 的根目录运行。第一次上手用 Python 3.10+，不需要安装额外库。`demo` 是模拟业务演示，不是强制离线模式。它会尝试指定工具；若在配置了真实密钥的环境中启动，可能调用远程服务并产生费用。下面在**没有 `.env` 的干净检出**中清空继承的环境变量，再运行 Mock 演示。无需安装额外依赖，也不使用真实密钥。
 
@@ -642,6 +642,14 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 每次演示使用独立数据库和导出目录，不覆盖工作库数据。
 
 同一个无密钥环境也可执行 `python3 -m app.cli project-demo --scenario normal`、`--scenario low-confidence` 或 `--scenario high-risk`。分别验证正常跨组交接、缺证上报与回派、高风险保留人工审核。命令输出审计文件路径。可加 `--decision-backend laya --decision-case primary-unavailable` 模拟 Laya 超时切到 Jev，换 `jev` 可验证反向。用 `primary-invalid` 验证无效输出切换；用 `both-unavailable`、`uncertain` 或 `human-review` 验证转人工及待审入库。只模拟路由，不加载真实模型。
+
+**v0.0.6 五组工作流**（同样在无密钥干净检出中执行）：
+
+```bash
+env -i PATH="$PATH" HOME="$HOME" OPS_TOOL=mock OPS_FALLBACK_TOOL=mock python3 -m app.cli workflow-demo --scenario rework
+```
+
+用相同命令替换场景：`normal` 正常、`rework` 返工后批准、`rework-exhausted` 超限转人工、`high-risk` 强制人工、`stale-audit` 版本不符拦截、`missing-audit` 缺审核转人工、`missing-evidence` 缺证停止。可传 `--max-reworks 0`、`--workers creative=1`；判断层模拟仍可用同样的 `--decision-backend`、`--decision-case`。查看 `workflow_trace.json` 中每版的证据、稿件、审批引用和路由。真实发布与外部数据不在本命令内。
 
 工作环境中的现有入口：
 
