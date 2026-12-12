@@ -14,14 +14,14 @@
 2. **先手工跑通流程，再写代码。** 没跑过的流程写出来的代码，一定是在自动化混乱。
 3. **自动化只做「重复且可验收」的环节。** 一人团队的瓶颈是判断力，不是手速。
    优先自动化：选题卡生成、脚本初稿、机器质检、指标汇总。
-   暂不自动化：发布（合规风险 + API 资质门槛）、危机互动、高风险内容终审。
+   暂不自动化：发布（合规风险 + API 资质门槛）、危机互动、被隔离稿件的发布。
 
 ### 自动化目标
 
 | 阶段 | 目标级别 | 说明 |
 |---|---|---|
-| 0–1 | L1 → L2 | AI 出草稿，人审后发布 |
-| 2 | L2 稳定 | 机器质检 + 人工抽检 |
+| 0–1 | L1 → L2 | AI 出草稿，最高层复核，交付结果 |
+| 2 | L2 稳定 | 机器质检 + 最高层抽检 |
 | 3 | L3（仅低风险） | 抖音单平台低风险内容可自动排队，发布仍建议人工确认 |
 | 4 | 数据驱动 | 权重、提示词、结构库自动迭代 |
 
@@ -257,7 +257,7 @@ ai-media-ops/
 |---|---|---|---|
 | 2.1 | 任务表 + 状态机 + 重试 + 幂等键 | `pipeline/state.py` | 重复执行不产生重复内容 |
 | 2.2 | 定时调度（APScheduler） | `pipeline/scheduler.py` | 采集/汇总任务按时跑 |
-| 2.3 | 风险闸门与人工审核队列 | `pipeline/gates.py` | 高风险强制人工，低风险可排队 |
+| 2.3 | 风险闸门与紧急事件队列 | `pipeline/gates.py` | 高风险隔离，仅紧急事件转人 |
 | 2.4 | 一键暂停（kill switch） | `scripts/pause.py` | 30 秒内停掉全部自动任务 |
 | 2.5 | 告警 Webhook | `core/notify.py` | 失败/异常能推到手机 |
 | 2.6 | 指标录入与汇总 | `agents/analyst.py` + 导入脚本 | 后台导出 CSV 能入库 |
@@ -441,7 +441,7 @@ hard_block:            # 命中即拦截
   - 绝对化用语（最、第一、国家级、永久 等，需按最新法规维护）
   - 收益承诺 / 效果承诺
   - 未经核实的数字与机构名
-require_human_review:  # 命中则强制人工终审
+require_human_review:  # 兼容旧键名，命中后标为高风险并隔离
   - 医疗 / 金融 / 法律 / 教育
   - 时政 / 灾害 / 事故
   - 竞品指名
@@ -641,7 +641,7 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 
 每次演示使用独立数据库和导出目录，不覆盖工作库数据。
 
-同一个无密钥环境也可执行 `python3 -m app.cli project-demo --scenario normal`、`--scenario low-confidence` 或 `--scenario high-risk`。分别验证正常跨组交接、缺证上报与回派、高风险保留人工审核。命令输出审计文件路径。可加 `--decision-backend laya --decision-case primary-unavailable` 模拟 Laya 超时切到 Jev，换 `jev` 可验证反向。用 `primary-invalid` 验证无效输出切换；用 `both-unavailable`、`uncertain` 或 `human-review` 验证转人工及待审入库。只模拟路由，不加载真实模型。
+同一个无密钥环境也可执行 `python3 -m app.cli project-demo --scenario normal`、`--scenario low-confidence` 或 `--scenario high-risk`。分别验证正常跨组交接、缺证上报与回派、高风险隔离。命令输出审计文件路径。可加 `--decision-backend laya --decision-case primary-unavailable` 模拟 Laya 超时切到 Jev，换 `jev` 可验证反向。用 `primary-invalid` 验证无效输出切换；用 `both-unavailable`、`uncertain` 或 `human-review` 验证最高层回派质检。只模拟路由，不加载真实模型。
 
 ### 五组工作流验收
 
@@ -654,30 +654,31 @@ env -i PATH="$PATH" HOME="$HOME" OPS_TOOL=mock OPS_FALLBACK_TOOL=mock python3 -m
 
 下表使用默认参数，未启用判断后端。替换 `--scenario` 后的场景名即可逐项验证。即使命令正常退出，也要查看顶层 `status`。所有场景都应有 `auto_publish=false`。
 
-| 场景 | 返工次数 `reworks` | 最终 `status` | 核对结果或转人工原因 `escalate.issue` |
+| 场景 | 返工次数 | 最终状态 | Super-Agent 的处理 |
 |---|---:|---|---|
-| `normal` | 0 | `awaiting_manual_packaging` | 第 1 版通过，待人工打包 |
-| `rework` | 1 | `awaiting_manual_packaging` | 第 1 版错图、字幕错误，第 2 版重新审核通过 |
-| `rework-exhausted` | 2 | `awaiting_human` | `rework_limit`，第 3 版仍有问题 |
-| `high-risk` | 0 | `awaiting_human` | `risk_requires_human`，高风险优先处理 |
-| `stale-audit` | 1 | `awaiting_human` | `missing_or_stale_audit`，第 2 版收到第 1 版审核单，`audit_state=stale` |
-| `missing-audit` | 0 | `awaiting_human` | `missing_or_stale_audit`，未收到审核单，`audit_state=missing` |
-| `invalid-audit` | 0 | `awaiting_human` | `audit_gate_mismatch`，引用匹配但闸门结论冲突，`audit_state=matched` |
-| `missing-evidence` | 0 | `awaiting_human` | `missing_evidence`，数据组停止，未产生草稿或验收单 |
+| `normal` | 0 | `ready_for_acceptance` | 第 1 版通过，交付结果 |
+| `rework` | 1 | `ready_for_acceptance` | 退回创意，纠正错图和片尾字幕，第 2 版复审通过 |
+| `stale-audit` | 1 | `ready_for_acceptance` | 拒用第 1 版报告，从本项目取回第 2 版报告并校验摘要 |
+| `missing-audit` | 0 | `ready_for_acceptance` | 对当前稿补审一次，拿到有效报告后才验收 |
+| `invalid-audit` | 1 | `ready_for_acceptance` | 原审核结论矛盾，弃用问题清单，重新制作并审核第 2 版 |
+| `rework-exhausted` | 2 | `super_blocked` | 返工用尽，隔离第 3 版，记录 `rework_limit` |
+| `high-risk` | 0 | `super_blocked` | 隔离未发布的高风险稿，记录 `risk_blocked` |
+| `missing-evidence` | 0 | `super_blocked` | 重查一次仍缺证，记录 `missing_evidence`，不生成草稿 |
+| `emergency` | 0 | `awaiting_human` | 模拟已确认、未受控的持续事故，停止流程并登记一条紧急任务 |
 
-**如何核对一次运行**
+**验收方法**
 
-1. 按终端输出的 `audit` 路径打开 `workflow_trace.json`。在 `artifacts` 中找 `artifact_id=acceptance` 的 `body`，检查 `outcome`、`audit_state`、`draft` 和 `audit`。例如 `rework` 通过时，两条引用的 `revision` 均为 2，审核单的 `parent_refs[0].digest` 等于第 2 版草稿的 `digest`。
-2. 如需人工复核，在 `events` 中找 `kind=escalate`，记录 `project_id`、`task_id`、`revision` 和 `issue`。用终端输出的 `database` 路径打开同次运行的 `workflow.db`。下面的只读查询应返回同一任务，`error` 对应 `issue`。正常交付时查询应返回零行。
+1. 查看 `workflow_trace.json`。在 `events` 里查 `super_decision`，按顺序核对最高层的决定。对已交付结果，在 `artifacts` 中检查 `acceptance.body.matched=true`，审核单的父引用摘要须与当版草稿一致。
+2. 在同次运行的 `workflow.db` 执行下面的只读查询。普通场景不得出现 `awaiting_review`。隔离任务应给出具体原因。紧急演练应只有一条 `group_v006.emergency`，同一数据库内按事件编号去重。
 
    ```sql
-   SELECT id, state, error FROM tasks
-   WHERE step = 'group_v006.manual_review' AND state = 'awaiting_review';
+   SELECT id, step, state, error FROM tasks
+   WHERE state IN ('super_blocked', 'awaiting_review');
    ```
 
-3. 缺证时补核来源，错版时找回对应稿件和审核单，结论冲突时核对原始问题和闸门。演示使用固定样本，重跑会新建项目，原待审记录不会自动恢复。工作库的 `approve` 只用于规则提案，不能处理这类任务。
+3. 用 `--scenario emergency` 演练万分紧急的情况。仅该场景应有 `human_intervention=true`。演示不发送外部通知。结果验收、平台发布与规则提案批准是不同操作，`approve` 只登记规则提案的批准决定。
 
-**参数边界**　`--max-reworks` 可设 0–10 次，通常默认 1 次，`rework-exhausted` 默认 2 次。`stale-audit` 要先完成一次返工，设为 0 会提前得到 `rework_limit`。可重复传入 `--workers creative=1 --workers audit=1`，每组限 1 或 2 人。`--decision-case` 需同时指定 `--decision-backend laya` 或 `jev`。选择 `uncertain` 会在交审核前转人工，此时没有验收单。
+**参数边界**　`--max-reworks` 可设 0–10 次，通常默认 1 次，`rework-exhausted` 默认 2 次。`stale-audit` 要先完成一次返工，设为 0 会提前得到 `rework_limit`。可重复传入 `--workers creative=1 --workers audit=1`，每组限 1 或 2 人。`--decision-case` 需同时指定 `--decision-backend laya` 或 `jev`。选择 `uncertain` 由最高层根据证据决定是否交独立审核。
 
 ### 日常命令与重新质检
 
@@ -704,7 +705,7 @@ python3 -m app.cli qc --content "$CONTENT_ID"
 python3 -m app.cli report
 ```
 
-普通 `write` 成功后，稿件回到 `in_review`，旧质检报告、质检工具、时间和闸门结论一并清空。空白或无效正文不会覆盖原稿。重新执行 `qc` 时，只有布尔值 `true`、空问题列表且硬规则通过才算质检合格，仍要看闸门是否要求人审。若提示质检期间稿件或选题已变更，先核对当前脚本、Brief、平台和选题风险，再对该稿重新执行 `qc`。
+普通 `write` 成功后，稿件回到 `in_review`，旧质检报告、质检工具、时间和闸门结论一并清空。空白或无效正文不会覆盖原稿。重新执行 `qc` 时，只有布尔值 `true`、空问题列表且硬规则通过才算质检合格，仍要以 `gate.can_deliver` 判断能否交付。若提示质检期间稿件或选题已变更，先核对当前脚本、Brief、平台和选题风险，再对该稿重新执行 `qc`。
 
 周报默认统计当前 UTC 周（周一至周日），也可指定历史周，例如 `python3 -m app.cli report --week 2026-W50`。周报只纳入该周的已有记录；`seed` 创建的是选题与内容，不会补入指标。自动采集、跨平台改写命令、独立打包命令、指标导入和实验查询目前不是已交付的 CLI，不在快速上手中执行。
 
