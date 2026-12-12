@@ -1,7 +1,7 @@
 # 10 落地执行计划（1 人 / 国内优先 / 全自建）
 
 > 适用前提：**一个人**、首期主攻**抖音 + 小红书 + 视频号 + 快手**、技术路线**全自建代码**。代码库已提供国内 4 端与海外 3 端的内容适配规则，不代表七个平台已打通发布或指标回传。
-> 已有代码库的读者，请直接用文末 **v0.0.6 命令速查**。下文的目标技术栈和从零实现样例是规划，不是当前仓库的安装说明。
+> 已有代码库的读者可直接使用文末的 [v0.0.6 命令速查](#12-附录v006-命令速查)和[五组工作流验收表](#五组工作流验收)。下文的技术栈和从零实现样例用于规划。
 > 其他配置见 [07-roadmap.md](./07-roadmap.md) 的通用路线。
 > 平台规则、API 开放范围、价格与配额变化频繁，文中所有平台相关参数**必须以官方最新文档核验后再写进代码**。
 
@@ -643,13 +643,43 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 
 同一个无密钥环境也可执行 `python3 -m app.cli project-demo --scenario normal`、`--scenario low-confidence` 或 `--scenario high-risk`。分别验证正常跨组交接、缺证上报与回派、高风险保留人工审核。命令输出审计文件路径。可加 `--decision-backend laya --decision-case primary-unavailable` 模拟 Laya 超时切到 Jev，换 `jev` 可验证反向。用 `primary-invalid` 验证无效输出切换；用 `both-unavailable`、`uncertain` 或 `human-review` 验证转人工及待审入库。只模拟路由，不加载真实模型。
 
-**v0.0.6 五组工作流**（同样在无密钥干净检出中执行）：
+### 五组工作流验收
+
+在没有 `.env` 的 `ai-media-ops` 根目录运行。下列两个命令分别验证返工成功和审核结论冲突。两次运行各自生成独立目录。
 
 ```bash
 env -i PATH="$PATH" HOME="$HOME" OPS_TOOL=mock OPS_FALLBACK_TOOL=mock python3 -m app.cli workflow-demo --scenario rework
+env -i PATH="$PATH" HOME="$HOME" OPS_TOOL=mock OPS_FALLBACK_TOOL=mock python3 -m app.cli workflow-demo --scenario invalid-audit
 ```
 
-用相同命令替换场景：`normal` 正常、`rework` 返工后批准、`rework-exhausted` 超限转人工、`high-risk` 强制人工、`stale-audit` 版本不符拦截、`missing-audit` 缺审核转人工、`missing-evidence` 缺证停止。可传 `--max-reworks 0`、`--workers creative=1`；判断层模拟仍可用同样的 `--decision-backend`、`--decision-case`。查看 `workflow_trace.json` 中每版的证据、稿件、审批引用和路由。真实发布与外部数据不在本命令内。
+下表使用默认参数，未启用判断后端。替换 `--scenario` 后的场景名即可逐项验证。即使命令正常退出，也要查看顶层 `status`。所有场景都应有 `auto_publish=false`。
+
+| 场景 | 返工次数 `reworks` | 最终 `status` | 核对结果或转人工原因 `escalate.issue` |
+|---|---:|---|---|
+| `normal` | 0 | `awaiting_manual_packaging` | 第 1 版通过，待人工打包 |
+| `rework` | 1 | `awaiting_manual_packaging` | 第 1 版错图、字幕错误，第 2 版重新审核通过 |
+| `rework-exhausted` | 2 | `awaiting_human` | `rework_limit`，第 3 版仍有问题 |
+| `high-risk` | 0 | `awaiting_human` | `risk_requires_human`，高风险优先处理 |
+| `stale-audit` | 1 | `awaiting_human` | `missing_or_stale_audit`，第 2 版收到第 1 版审核单，`audit_state=stale` |
+| `missing-audit` | 0 | `awaiting_human` | `missing_or_stale_audit`，未收到审核单，`audit_state=missing` |
+| `invalid-audit` | 0 | `awaiting_human` | `audit_gate_mismatch`，引用匹配但闸门结论冲突，`audit_state=matched` |
+| `missing-evidence` | 0 | `awaiting_human` | `missing_evidence`，数据组停止，未产生草稿或验收单 |
+
+**如何核对一次运行**
+
+1. 按终端输出的 `audit` 路径打开 `workflow_trace.json`。在 `artifacts` 中找 `artifact_id=acceptance` 的 `body`，检查 `outcome`、`audit_state`、`draft` 和 `audit`。例如 `rework` 通过时，两条引用的 `revision` 均为 2，审核单的 `parent_refs[0].digest` 等于第 2 版草稿的 `digest`。
+2. 如需人工复核，在 `events` 中找 `kind=escalate`，记录 `project_id`、`task_id`、`revision` 和 `issue`。用终端输出的 `database` 路径打开同次运行的 `workflow.db`。下面的只读查询应返回同一任务，`error` 对应 `issue`。正常交付时查询应返回零行。
+
+   ```sql
+   SELECT id, state, error FROM tasks
+   WHERE step = 'group_v006.manual_review' AND state = 'awaiting_review';
+   ```
+
+3. 缺证时补核来源，错版时找回对应稿件和审核单，结论冲突时核对原始问题和闸门。演示使用固定样本，重跑会新建项目，原待审记录不会自动恢复。工作库的 `approve` 只用于规则提案，不能处理这类任务。
+
+**参数边界**　`--max-reworks` 可设 0–10 次，通常默认 1 次，`rework-exhausted` 默认 2 次。`stale-audit` 要先完成一次返工，设为 0 会提前得到 `rework_limit`。可重复传入 `--workers creative=1 --workers audit=1`，每组限 1 或 2 人。`--decision-case` 需同时指定 `--decision-backend laya` 或 `jev`。选择 `uncertain` 会在交审核前转人工，此时没有验收单。
+
+### 日常命令与重新质检
 
 工作环境中的现有入口：
 
@@ -673,6 +703,8 @@ python3 -m app.cli write --content "$CONTENT_ID"
 python3 -m app.cli qc --content "$CONTENT_ID"
 python3 -m app.cli report
 ```
+
+普通 `write` 成功后，稿件回到 `in_review`，旧质检报告、质检工具、时间和闸门结论一并清空。空白或无效正文不会覆盖原稿。重新执行 `qc` 时，只有布尔值 `true`、空问题列表且硬规则通过才算质检合格，仍要看闸门是否要求人审。若提示质检期间稿件或选题已变更，先核对当前脚本、Brief、平台和选题风险，再对该稿重新执行 `qc`。
 
 周报默认统计当前 UTC 周（周一至周日），也可指定历史周，例如 `python3 -m app.cli report --week 2026-W50`。周报只纳入该周的已有记录；`seed` 创建的是选题与内容，不会补入指标。自动采集、跨平台改写命令、独立打包命令、指标导入和实验查询目前不是已交付的 CLI，不在快速上手中执行。
 
