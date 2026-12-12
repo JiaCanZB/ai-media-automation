@@ -9,6 +9,9 @@ All notable changes to `ai-media-automation` will be documented in this file.
 - 为稿件与审核绑定版本和摘要，可修问题限次退回创意，重新制作、复审、验收；高风险、旧审核或超限上报人工。
 - 用合成裸石样本跑通离线场景，保留原 Laya/Jev 故障切换和三工具配置；无真实接口或发布。
 
+### Fixed
+- 缺失审核报告时登记人工待审，不误交接、不抛出空值异常；增加离线回归。
+
 ## [0.0.5] - 2026-12-09
 
 ### Added

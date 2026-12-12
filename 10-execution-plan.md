@@ -649,7 +649,7 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 env -i PATH="$PATH" HOME="$HOME" OPS_TOOL=mock OPS_FALLBACK_TOOL=mock python3 -m app.cli workflow-demo --scenario rework
 ```
 
-用相同命令替换场景：`normal` 正常、`rework` 返工后批准、`rework-exhausted` 超限转人工、`high-risk` 强制人工、`stale-audit` 版本不符拦截、`missing-evidence` 缺证停止。可传 `--max-reworks 0`、`--workers creative=1`；判断层模拟仍可用同样的 `--decision-backend`、`--decision-case`。查看 `workflow_trace.json` 中每版的证据、稿件、审批引用和路由。真实发布与外部数据不在本命令内。
+用相同命令替换场景：`normal` 正常、`rework` 返工后批准、`rework-exhausted` 超限转人工、`high-risk` 强制人工、`stale-audit` 版本不符拦截、`missing-audit` 缺审核转人工、`missing-evidence` 缺证停止。可传 `--max-reworks 0`、`--workers creative=1`；判断层模拟仍可用同样的 `--decision-backend`、`--decision-case`。查看 `workflow_trace.json` 中每版的证据、稿件、审批引用和路由。真实发布与外部数据不在本命令内。
 
 工作环境中的现有入口：
 
