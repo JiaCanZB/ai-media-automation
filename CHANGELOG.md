@@ -9,6 +9,7 @@ All notable changes to `ai-media-automation` will be documented in this file.
 
 ### 跨仓分工补充
 - 明确 data-feedback 采集、整理与传输 Markdown；ops 接收、分析、反馈并产出下一步待审内容草稿。框架只定义交接及风险边界。
+- 补齐每次更新后的单项目验收命令、六份 Markdown 的通过条件和验收记录要求。
 
 ## [0.0.6] - 2026-12-10
 
