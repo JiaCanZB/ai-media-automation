@@ -15,6 +15,13 @@
 
 每次交付用待提交代码和干净目录额外跑一个项目，跨仓串起读取/核验、分析、反馈、创作与最终回读。合成样本通过只证明离线链路，不证明真实账号连接、API 授权或发布可用。
 
+### 可复用模板
+
+- [采集记录与交接模板](https://github.com/JiaCanZB/ai-media-data-feedback/blob/218cff13d2eed5da7ede2b9445b2009cb4dc0378/docs/templates/collection-record.md)：记录平台、账号或作品、来源路线、窗口、指标和缺失原因；填写后由数据仓生成快照与机器回执。
+- [数据反馈到内容创作模板](https://github.com/JiaCanZB/ai-media-ops/blob/bbfb073d623609a7671154918f8e7d57b4c3d939/docs/templates/creative-draft.md)：记录基线、证据、单一测试变量和分镜，作为待审草稿，不等于发布。
+
+模板仓同时保留合成演示，实际账号记录不入库。
+
 ## 1. 指标金字塔
 
 ```
