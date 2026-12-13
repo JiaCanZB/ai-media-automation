@@ -93,6 +93,10 @@
 
 ---
 
+## v0.0.7：采集仓到内容创作
+
+[数据采集与反馈仓](https://github.com/JiaCanZB/ai-media-data-feedback)负责官方授权数据与人工公开观察的录入、口径整理、Markdown 快照和交接回执；[运营中枢](https://github.com/JiaCanZB/ai-media-ops)接收并验证文件，完成分析、反馈、创意 Brief 和待审草稿。主框架定义角色与边界，不重复承载实现。见 [03 编排交接](./03-agents-and-orchestration.md)及[04 数据输出](./04-data-and-feedback-loop.md)。
+
 ## 二、文档导航
 
 | 文档 | 内容 | 先看谁 |
