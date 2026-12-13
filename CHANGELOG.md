@@ -7,6 +7,9 @@ All notable changes to `ai-media-automation` will be documented in this file.
 ### 版本登记
 - 与本次成套交付统一登记为 v0.0.7。多平台数据采集、分析和反馈功能由独立项目交付，本仓未新增该模块，也未变更现有工作流。
 
+### 跨仓分工补充
+- 明确 data-feedback 采集、整理与传输 Markdown；ops 接收、分析、反馈并产出下一步待审内容草稿。框架只定义交接及风险边界。
+
 ## [0.0.6] - 2026-12-10
 
 ### Super-Agent 裁决（2026-12-12）
