@@ -2,6 +2,12 @@
 
 All notable changes to `ai-media-automation` will be documented in this file.
 
+## [0.0.9] - 2026-12-16
+
+- 对齐六平台离线验证、项目内代号交接、原始链接移除与报告隔离。
+- 明确目标基线绑定平台、账号代号、窗口、流量口径与指标，禁止店铺号和点赞回退替代主号涨粉。
+- 补充 DeepSeek-V4.1-Flash-1214 的官方 API 名、显式思考模式、限额和分段复核；保留 Mock 默认、三工具互备、Laya/Jev 独立判断与人工发布授权。
+
 ## [0.0.7] - 2026-12-13
 
 ### 版本登记

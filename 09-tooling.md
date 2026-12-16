@@ -43,10 +43,17 @@
 |---|---|---|---|
 | **GrokBot** | 中枢全栈 AI 工具 | 强生成与快速判断、支持多 Agent 工作区与外部插件生态 | 平级接入中枢，支持单选、互备降级与赛马对比 |
 | **Muse** | 中枢全栈 AI 工具 | 支持长程自动化工作流与外部 Muse 服务接口适配 | 平级接入中枢，覆盖全流程各环节而非仅做单一模块 |
-| **DeepSeek** | 中枢全栈 AI 工具 | OpenAI 兼容协议、原生 Tool Calls、Thinking Mode 推理模式、自动磁盘前缀缓存（Context Caching） | 静态提示词/规则前置以最大化 `prompt_cache_hit_tokens`；推理多轮工具调用需回传 `reasoning_content` |
+| **DeepSeek** | 与 GrokBot / Muse 平级的可选中枢工具 | OpenAI 兼容 JSON 请求；1214 官方具备更强的长流程与电脑操作能力 | 只通过中枢按任务授权调用。官方能力不等于仓库已接入电脑操作或多轮工具执行。 |
 | **Mock** | 离线兜底工具 | 零网络、零密钥、确定性输出 | 本地单元测试、离线演示与极端熔断兜底 |
 
 ---
+
+### v0.0.9：DeepSeek-V4.1-Flash-1214 的接入与对照
+
+- [DeepSeek 发布说明](https://api-docs.deepseek.com/zh-cn/news/news261214/)与[模型列表](https://api-docs.deepseek.com/quick_start/pricing/)确认官方 API 名仍为 `deepseek-flash`；这是会随官方升级的别名，不当作固定快照。记录调用的配置名、服务返回的模型信息（若有）、步骤、延迟、缓存命中和费用。
+- [思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)默认开启；适配器要显式传 `thinking.type=enabled/disabled`，不能用省略参数来关闭。长任务分段运行，限制输出、预算与尝试次数；空响应、结构错误或证据引用越界不算通过。
+- [JSON 输出](https://api-docs.deepseek.com/guides/json_mode/)不是业务验收，应用仍需验证字段、值与证据。严格通过证据门槛后，可以用 1214 拟反馈建议，不让它重选目标、修改指标、调度采集或批准发布。
+- Mock 是默认验收路径。可选联网试验需单独授权，使用同一组脱敏合成任务与现有方案对照，计量证据引用正确性、结构通过率、延迟和成本。电脑操作、真实账号/平台操作，以及付费烟测都不属于本仓的离线交付。
 
 ## 3. 成本控制手段
 
