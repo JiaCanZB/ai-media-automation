@@ -5,30 +5,41 @@
 
 ---
 
-## 跨仓反馈最小闭环（v0.0.7 补充）
+## 跨仓反馈最小闭环（v0.0.10）
 
 | 阶段 | 输入与输出 | 验收条件 |
 |---|---|---|
-| 采集仓（data-feedback） | 两条授权内路线 → Markdown 快照和传输回执 | 数据有限时明确缺失原因；精确零不能用来代替未知；不做伪装真人的自动采集。 |
-| 运营中枢接收 | 同目录 `01-snapshot.md`、`02-transfer.md` → 分析 | 一致的项目、修订、指标口径和文件摘要；交接不成功时不生成反馈或草稿。 |
-| 反馈与创作 | 自营可比证据 → 方案、Brief、待审草稿 | 保留来源、假设、验证指标与对照条件；公开对标不推断私有经营数据。 |
+| 采集仓（data-feedback） | 六平台授权导出或公开聚合读数 → Markdown 快照和传输回执 | 真实导入先替换项目内标识并移除原链接；区分真实 0 与缺失；不联网、不绕权限。 |
+| 运营中枢接收 | 同目录 `01-snapshot.md`、`02-transfer.md` → 分析 | 项目、修订、统计口径和文件摘要一致；篡改或错版不能进入下游。 |
+| 方案与创作 | 自营可比证据 → 反馈、Brief、待审草稿 | 目标唯一且证据匹配方可出稿；记录假设及证据，发布权限仍需人工批准。 |
+
+六平台：抖音、快手、小红书、X、Facebook、TikTok。对标公开互动不可冒充私有增长或成交证据。填好的模板、原始文件、代号密钥及账号映射只在受控环境处理，不进入 Git 或交接；项目名也必须不含个人信息。
+
+### 采集入口与证据保留
+
+六平台 JSON 走采集仓的 `--public-import`。旧 CSV `--capture-csv` 和旧 JSON `--import-file` 在交接给运营中枢时必须同时指定 `--collect-only`；否则运行的是采集仓本地分析，不会生成 `02-transfer.md`。只把同一修订下的 `01-snapshot.md` 和 `02-transfer.md` 交给运营中枢。
+
+采集按来源、观测时点保留可以独立计算的证据组：后来的单项读数不应抹掉另一个来源已经齐备的一组。中枢不得将一个来源或时点的分子与另一个的分母拼接。若同一目标有多组可用但无法唯一选定的证据，只做分析并反馈缺口，不猜测、不出目标草稿。
+
+### 主号目标绑定
+
+增长目标先约定平台、项目内账号代号、统计窗口、流量口径和指标。比如抖音主号的每千去重观众新增关注：分子和分母来自同一已获授权的账号、窗口和流量口径；不把全流量改标为自然流量。多匹配、缺数据或分母无效时，仅保留分析和反馈，不能拿店铺号、过期窗口或点赞基线替代。明确观测时点与证据来源，不能比较口径不同的跨平台数字或把精准 0 当缺失。
 
 ### 交付前单项目验收
 
-每次版本更新后，用待交付代码跑一遍完整离线项目。将采集仓与运营中枢放在相邻目录，从运营中枢根目录运行：
+从采集仓根目录使用一个全新的输出目录，运行六平台离线闭环（同目录相邻检出运营中枢）：
 
 ```bash
-python3 scripts/verify_feedback_loop.py --collection-repo ../ai-media-data-feedback
+python3 scripts/verify_six_platform_loop.py --ops ../ai-media-ops --out /tmp/accept-v010
 ```
 
-通过条件是两条采集路线进入同一项目，快照、交接回执、分析、反馈、Brief 和最终草稿共 6 份 Markdown 均可回读且摘要引用一致。最终稿待结果验收，发布标记为 `false`。验收记录保留项目修订和最终稿摘要。证据不足由中枢记录在结果里，正常执行由 Super-Agent 处理，紧急事件仍按[升级条件](./06-compliance-and-guardrails.md)处置。真实账号连接与平台授权另行验证。
+验收使用合成数据，覆盖混合与纯对标、真实导入代码路径的脱敏、重复运行、摘要篡改、以及多账号与旧窗口干扰；混合项目待审草稿保持 `publish: false`，纯对标和目标缺证项目不得出稿。记录候选提交、项目修订和验收结果。旧双平台入口在运营中枢仍可作为回归；真实模型、真实账号和平台授权另行验收，无线上发布。
 
 ### 可复用模板
 
-- [采集记录与交接模板](https://github.com/JiaCanZB/ai-media-data-feedback/blob/218cff13d2eed5da7ede2b9445b2009cb4dc0378/docs/templates/collection-record.md)：记录平台、账号或作品、来源路线、窗口、指标和缺失原因；填写后由数据仓生成快照与机器回执。
-- [数据反馈到内容创作模板](https://github.com/JiaCanZB/ai-media-ops/blob/bbfb073d623609a7671154918f8e7d57b4c3d939/docs/templates/creative-draft.md)：记录基线、证据、单一测试变量和分镜，作为待审草稿，不等于发布。
-
-模板仓同时保留合成演示，实际账号记录不入库。
+- [账号与作品采集模板](https://github.com/JiaCanZB/ai-media-data-feedback/blob/bc05e3883679c488e7cb6a1de537c690d2c46b34/docs/templates/benchmark-collection.md)：用项目代号登记账号、作品、进度与证据。
+- [六平台指标与缺失口径](https://github.com/JiaCanZB/ai-media-data-feedback/blob/bc05e3883679c488e7cb6a1de537c690d2c46b34/docs/six-platform-public-intake.md)：平台不同，不把播放、曝光、反应或点赞强行统一。
+- [数据反馈到内容创作模板](https://github.com/JiaCanZB/ai-media-ops/blob/b3a466c8c8b74807df54e899e4dcc3f32bc86745/docs/templates/creative-draft.md)：登记基线证据、单一验证变量和分镜，草稿待审。
 
 ## 1. 指标金字塔
 
