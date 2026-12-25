@@ -548,7 +548,7 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 | AI / 广告标识 | 按平台要求 | 按平台要求 | 按平台要求 | 按平台要求 | 需商业/AI 披露 | 强制 AI 标识开关 | 强制商业/AI 标注 |
 | 数据获取 | 后台导出 + 第三方 | 后台导出 | 后台导出 | 后台导出 | 后台导出 / API | Creator Center | Meta Suite |
 
-**落地动作**：当前七端内容规则维护在代码仓的 [`app/rules/platforms.json`](https://github.com/JiaCanZB/ai-media-ops-public/blob/main/app/rules/platforms.json)。这些是内部适配与质检规则，不是平台 API 接入清单；修改规则时记录核验日期与依据。
+**落地动作**：当前七端内容规则维护在代码仓的 [`app/rules/platforms.json`](https://github.com/JiaCanZB/ai-media-ops/blob/main/app/rules/platforms.json)。这些是内部适配与质检规则，不是平台 API 接入清单；修改规则时记录核验日期与依据。
 
 **跨平台复用原则**：一稿多平台必须按平台形式（视频时间轴 / 图集 / 短帖）与语言改写开头与结尾，不做原样搬运。
 
@@ -627,7 +627,7 @@ git remote add origin <你的代码仓地址> && git push -u origin main
 
 ## 12. 附录：v0.0.6 命令速查
 
-在 [ai-media-ops](https://github.com/JiaCanZB/ai-media-ops-public) 的根目录运行。第一次上手用 Python 3.10+，不需要安装额外库。`demo` 是模拟业务演示，不是强制离线模式。它会尝试指定工具；若在配置了真实密钥的环境中启动，可能调用远程服务并产生费用。下面在**没有 `.env` 的干净检出**中清空继承的环境变量，再运行 Mock 演示。无需安装额外依赖，也不使用真实密钥。
+在 [ai-media-ops](https://github.com/JiaCanZB/ai-media-ops) 的根目录运行。第一次上手用 Python 3.10+，不需要安装额外库。`demo` 是模拟业务演示，不是强制离线模式。它会尝试指定工具；若在配置了真实密钥的环境中启动，可能调用远程服务并产生费用。下面在**没有 `.env` 的干净检出**中清空继承的环境变量，再运行 Mock 演示。无需安装额外依赖，也不使用真实密钥。
 
 ```bash
 (

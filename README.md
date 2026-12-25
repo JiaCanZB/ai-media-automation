@@ -1,6 +1,6 @@
 # AI 全自动化自媒体运营框架（v0.0.11）
 
-> 当前版本：`v0.0.11` ｜ 变更记录见 [CHANGELOG.md](./CHANGELOG.md) ｜ 可运行中枢代码仓：<https://github.com/JiaCanZB/ai-media-ops-public>
+> 当前版本：`v0.0.11` ｜ 变更记录见 [CHANGELOG.md](./CHANGELOG.md) ｜ 可运行中枢代码仓：<https://github.com/JiaCanZB/ai-media-ops>
 
 一套可落地的知识库：把自媒体运营拆成**可编排、可度量、可回滚**的流水线，让 AI Agent 承担重复劳动，人负责**下达任务、接收结果和紧急干预**。
 
@@ -48,7 +48,7 @@
 
 落地顺序：先用人工标注过的真实样本（脱敏后）只记录模型建议，不改变队列。选其中一个当主后端，另一个作可替代后端；服务不可用才按数据权限切换，低置信、拒答或冲突直接交最高层复核。两者可替换的是**流程角色和项目接口**，不是原始 API、置信度或实际命中率。需要在本地保留的输入不转给托管模型。
 
-**交付状态：v0.0.5 已加入 Laya/Jev 离线模拟，只验证判断路由；未安装真实模型、未接 API，不改变 `--tool`。** 工程约定见 [运行中枢 README](https://github.com/JiaCanZB/ai-media-ops-public)。
+**交付状态：v0.0.5 已加入 Laya/Jev 离线模拟，只验证判断路由；未安装真实模型、未接 API，不改变 `--tool`。** 工程约定见 [运行中枢 README](https://github.com/JiaCanZB/ai-media-ops)。
 
 ## 三层 Agent 与横向项目组
 
@@ -70,7 +70,7 @@
 | L2 传输层 Agent | 接收目标、依赖与产物；在本组授权内判断、下派、跟踪及跨组交接 | 向基础层发限定任务；向其他传输 Agent 交接允许的产物；异常带上下文向上报 |
 | L3 基础层 Agent | 执行传输层交给本组的任务 | 回交产物、证据或阻塞；不跨组派发、不扩大权限 |
 
-分组不是第四层。组内执行产物先回传本组，跨组由传输 Agent 交接。Laya/Jev 是同层判断候选；GrokBot/Muse/DeepSeek 是可替换执行能力。v0.0.5 的离线演示覆盖内容组到质检组交接、缺证上报后回派补证和高风险隔离；不代表已接入真实模型、平台发布或所有业务组。见 [03 编排与交接契约](./03-agents-and-orchestration.md) 和 [代码库演示](https://github.com/JiaCanZB/ai-media-ops-public)。
+分组不是第四层。组内执行产物先回传本组，跨组由传输 Agent 交接。Laya/Jev 是同层判断候选；GrokBot/Muse/DeepSeek 是可替换执行能力。v0.0.5 的离线演示覆盖内容组到质检组交接、缺证上报后回派补证和高风险隔离；不代表已接入真实模型、平台发布或所有业务组。见 [03 编排与交接契约](./03-agents-and-orchestration.md) 和 [代码库演示](https://github.com/JiaCanZB/ai-media-ops)。
 
 ## 一、框架全景
 
@@ -115,7 +115,7 @@
 
 ## v0.0.7：采集仓到内容创作
 
-[数据采集与反馈仓](https://github.com/JiaCanZB/ai-media-data-feedback-public)负责官方授权数据与人工公开观察的录入、口径整理、Markdown 快照和交接回执；[运营中枢](https://github.com/JiaCanZB/ai-media-ops-public)接收并验证文件，完成分析、反馈、创意 Brief 和待审草稿。主框架定义角色与边界，不重复承载实现。见 [03 编排交接](./03-agents-and-orchestration.md)及[04 数据输出](./04-data-and-feedback-loop.md)。
+[数据采集与反馈仓](https://github.com/JiaCanZB/ai-media-data-feedback)负责官方授权数据与人工公开观察的录入、口径整理、Markdown 快照和交接回执；[运营中枢](https://github.com/JiaCanZB/ai-media-ops)接收并验证文件，完成分析、反馈、创意 Brief 和待审草稿。主框架定义角色与边界，不重复承载实现。见 [03 编排交接](./03-agents-and-orchestration.md)及[04 数据输出](./04-data-and-feedback-loop.md)。
 
 ## 二、文档导航
 

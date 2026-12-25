@@ -37,9 +37,9 @@ python3 scripts/verify_six_platform_loop.py --ops ../ai-media-ops --out /tmp/acc
 
 ### 可复用模板
 
-- [账号与作品采集模板](https://github.com/JiaCanZB/ai-media-data-feedback-public/blob/main/docs/templates/benchmark-collection.md)：用项目代号登记账号、作品、进度与证据。
-- [六平台指标与缺失口径](https://github.com/JiaCanZB/ai-media-data-feedback-public/blob/main/docs/six-platform-public-intake.md)：平台不同，不把播放、曝光、反应或点赞强行统一。
-- [数据反馈到内容创作模板](https://github.com/JiaCanZB/ai-media-ops-public/blob/main/docs/templates/creative-draft.md)：登记基线证据、单一验证变量和分镜，草稿待审。
+- [账号与作品采集模板](https://github.com/JiaCanZB/ai-media-data-feedback/blob/main/docs/templates/benchmark-collection.md)：用项目代号登记账号、作品、进度与证据。
+- [六平台指标与缺失口径](https://github.com/JiaCanZB/ai-media-data-feedback/blob/main/docs/six-platform-public-intake.md)：平台不同，不把播放、曝光、反应或点赞强行统一。
+- [数据反馈到内容创作模板](https://github.com/JiaCanZB/ai-media-ops/blob/main/docs/templates/creative-draft.md)：登记基线证据、单一验证变量和分镜，草稿待审。
 
 ## 下一期原创选题闭环（v0.0.10 补充）
 
