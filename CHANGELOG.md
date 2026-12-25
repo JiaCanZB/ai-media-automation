@@ -9,6 +9,7 @@ All notable changes to `ai-media-automation` will be documented in this file.
 
 ## 未发布
 
+- 补充[多智能体调研规范](./docs/multi-agent-research.md)、可复制任务单和合成增长案例。区分研究维度与派发次数，明确补派、证据核验和跨仓交接条件。仅更新文档。
 - 指挥台增加离线演练验收单。自动核对主框架准入、重试、下游派发与独立验收顺序，可下载通过或阻断记录。记录不含项目 ID 和原始日志，异常记录禁止导出。
 
 ## 指挥台 [0.1.0] - 2026-12-22

@@ -37,6 +37,7 @@ python3 scripts/verify_six_platform_loop.py --ops ../ai-media-ops --out /tmp/acc
 
 ### 可复用模板
 
+- [调研任务单与报告模板](./docs/templates/research-brief.md)：记录独立查证、反证和补派。报告仅供分析，不能替代采集回执或选题包。
 - [账号与作品采集模板](https://github.com/JiaCanZB/ai-media-data-feedback/blob/main/docs/templates/benchmark-collection.md)：用项目代号登记账号、作品、进度与证据。
 - [六平台指标与缺失口径](https://github.com/JiaCanZB/ai-media-data-feedback/blob/main/docs/six-platform-public-intake.md)：平台不同，不把播放、曝光、反应或点赞强行统一。
 - [数据反馈到内容创作模板](https://github.com/JiaCanZB/ai-media-ops/blob/main/docs/templates/creative-draft.md)：登记基线证据、单一验证变量和分镜，草稿待审。
